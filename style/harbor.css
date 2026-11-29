@@ -1,0 +1,17 @@
+#Road .harbor-world { position:absolute; transform-origin:0 0; isolation:isolate; }
+#Road .harbor-art { position:absolute; pointer-events:none; image-rendering:pixelated; }
+#Road .harbor-player { width:80px; height:106px; }
+#Road .harbor-world[data-room="cabin"] .harbor-player { width:114px; height:152px; }
+#Road .harbor-viewport { background:radial-gradient(ellipse at center,#111a2a,#060b15 75%); }
+#Road .harbor-target { position:absolute; width:44px; height:44px; transform:translate(-50%,-50%); padding:0; border:0; border-image:none; background:transparent; z-index:1900; }
+#Road .harbor-target:hover { background:#ffe0a411; }
+#Road .harbor-target:focus-visible { outline:2px dashed #ffe0a4; }
+#Road .harbor-world .road-interaction-prompt { z-index:2000; transform:translate(-50%,-100%) scale(var(--harbor-ui-scale,1)); transform-origin:50% 100%; min-height:36px; }
+#Road .harbor-location { position:absolute; left:24px; top:78px; padding:8px 12px; background:#101827cc; color:#eee0c5; font-size:12px; pointer-events:none; }
+#Road .harbor-opened-chest { display:block; width:210px; max-width:70%; margin:-30px auto -20px; image-rendering:pixelated; }
+#Road #road-modal[data-layout="chest-open"] { text-align:center; }
+#Road .harbor-retry { position:absolute; left:30%; top:40%; }
+#Road:not([data-stage="forest"]) .harbor-target { display:none; }
+@media(max-width:600px){
+    #Road .harbor-location { top:110px;left:12px;font-size:10px;max-width:260px; }
+}

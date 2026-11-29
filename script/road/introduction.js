@@ -44,8 +44,8 @@ export function renderIntroduction(dialog,stage,{advance,choose}){
     const transition=(effect,fn)=>{if(busy)return;busy=true;stampSound();paper.classList.add(effect);paper.querySelectorAll('button').forEach(b=>b.disabled=true);setTimeout(()=>{if(paper.isConnected)fn();},360);};
     const button=(label,cls,fn)=>{const b=node('button',cls,label);b.type='button';b.addEventListener('click',fn);return b;};
     if(stage==='routeMissing'){
-        heading.append(node('span','','탈출하려면'),node('span','','당신에게 맞는 경로가 필요합니다.'));
-        sub.textContent='이 숲을 지나는 길을 만들어 주세요.';
+        heading.append(node('span','','해도를 찾았습니다.'),node('span','','당신에게 맞는 경로가 필요합니다.'));
+        sub.textContent='이제 당신이 선택한 길을 해도에 그려 보세요.';
         paper.append(cat());actions.append(button('길 만들기 시작 [Enter]','intro-primary',()=>transition('is-inking',()=>advance('contract'))));
         paper.addEventListener('keydown',e=>{if(['Enter',' '].includes(e.key)&&e.target.tagName!=='BUTTON'){e.preventDefault();actions.querySelector('button').click();}});
     }else if(stage==='contract'){

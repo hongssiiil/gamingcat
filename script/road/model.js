@@ -1,3 +1,4 @@
+import { restoreHarbor } from './harbor-layout.js';
 import { initialJourney, finishJourneyStage, restoreJourney } from './journey.js';
 import { explorationRoute, explorationLimit, mapEncounter } from './exploration.js';
 import { advanceFork } from './fork-physics.js';
@@ -6,7 +7,7 @@ import { puzzleTiles, validPuzzle, startPuzzle, hasUniqueClimbMoves, hasLimitedP
 export const STORAGE_KEY = 'gamingCatRoadV2';
 export const STAGES = ['forest', 'routeMissing', 'contract', 'stopped', 'topic', 'fork', 'summary', 'map', 'pond', 'climb', 'battleReady'];
 export function freshState() {
-    return { version: 2, tokenBudgetVersion:2, stage: 'forest', tokens: 30, notes: [], topic: '', interest: '',
+    return { harborVersion:1, harborRoom:'deck', chestOpened:false, version: 2, tokenBudgetVersion:2, stage: 'forest', tokens: 30, notes: [], topic: '', interest: '',
         choices: [], completedPaths: [], inkJourney: initialJourney(), events: [], chat: [], player: { x: 340, y: 483 }, mapDistance: 0,
         mapPathVersion:1,mapFurthest:0,puzzleBoards:{},
         completed: [], pondTrail: [], climbTrail: [], puzzle: { pond: 0, climb: 0 }, fork: { startY:270, lane: 1, progress: 0, resistance: 0, seconds: 0, resisted: false } };
@@ -28,7 +29,7 @@ export function restoreState(raw) {
         if (s.stage === 'fork' && s.choices.length >= 5 && !['ARRIVED','ZOOMING','COMPLETE'].includes(s.inkJourney?.phase)) return freshState();
         if (['summary', 'map', 'pond', 'climb', 'battleReady'].includes(s.stage) && s.choices.length !== 5) return freshState();
         if (s.completed.some(k => !['pond', 'climb', 'tutorial'].includes(k))) return freshState();
-        if (s.mapDistance < 0 || s.fork.progress > 1 || s.player.x < 0 || s.player.x > 1023 || s.player.y < 0 || s.player.y > 769) return freshState();
+        if (s.mapDistance < 0 || s.fork.progress > 1 || s.player.x < 0 || s.player.x > 1672 || s.player.y < 0 || s.player.y > 1800) return freshState();
         if(s.fork.acceptedLane!=null&&![0,1,2].includes(s.fork.acceptedLane))s.fork.acceptedLane=null;
         for(const key of ['position','catPosition'])if(s.fork[key]&&(!Number.isFinite(s.fork[key].x)||!Number.isFinite(s.fork[key].y)||s.fork[key].x<0||s.fork[key].x>800||s.fork[key].y<0||s.fork[key].y>480))delete s.fork[key];
         if(s.fork.ink!=null&&(!Array.isArray(s.fork.ink)||s.fork.ink.length>1600||s.fork.ink.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)||p[0]<0||p[0]>800||p[1]<0||p[1]>480)))s.fork.ink=[];
@@ -71,6 +72,7 @@ export function restoreState(raw) {
         }
         // Increase legacy allowances once, preserving spending and journey progress.
         if(s.tokenBudgetVersion!==2){s.tokens+=s.tokenBudgetVersion===1?10:20;s.tokenBudgetVersion=2;}
+        restoreHarbor(s);
         return s;
     } catch { return freshState(); }
 }
