@@ -12,11 +12,17 @@
     <link rel="stylesheet" href="style/road.css">
     <link rel="stylesheet" href="style/battle.css?v=52">
     <link rel="stylesheet" href="start/start.css">
+    <link rel="stylesheet" href="start/opening.css">
     <script type="module" src="script/main.js?v=64"></script>
     <script type="module" src="start/start.js"></script>
+    <script type="module" src="start/opening.js"></script>
 </head>
 
-<body>
+<body class="opening-pending">
+    <dialog id="harbor-opening" aria-label="별섬으로 향하는 여정의 시작">
+        <canvas width="1672" height="941" role="img" aria-label="밤바다를 바라보며 부두 끝에 앉은 소녀와 고양이. 시선이 별섬을 가리키는 별로 향합니다."></canvas>
+        <button type="button" class="opening-skip" autofocus>건너뛰기</button>
+    </dialog>
     <nav class="screen-navigation" aria-label="화면 선택">
         <button type="button" id="show-road">Road</button>
         <button type="button" id="show-battle">Battle</button>
