@@ -56,6 +56,9 @@ export function endingScenes(journey={},result){
         const done=completed.includes(kind)||events.some(e=>e.type==='puzzle-complete'&&e.puzzle===kind);
         if(done||trail.length||help(kind))Object.assign(nodes[index],{hasRecord:true,summary:done?'퍼즐을 완료했어요.':trail.length?`${trail.length}칸의 진행 기록이 있어요.`:'티니에게 도움을 요청했어요.',tokenUsed:help(kind)||null});
     }
+    const reef=events.findLast(e=>e.type==='reef-complete');
+    if(reef)Object.assign(nodes[6],{scene:'암초 해협',hasRecord:true,summary:reef.label,action:reef.label,
+        detail:reef.planned?'처음 계획: '+reef.planned:null,accepted:null,recommendation:null,tokenUsed:help('reef')||help('pond')||null});
     const turns=battles.filter(t=>t.playerChoice),outcome=['victory','escape','defeat'].includes(result)?result:turns.at(-1)?.result;
     const actionCounts=new Map();turns.forEach(t=>actionCounts.set(t.playerChoice,(actionCounts.get(t.playerChoice)||0)+1));
     const knownTurns=turns.filter(t=>typeof t.accepted==='boolean'),followedTurns=knownTurns.filter(t=>t.accepted).length;

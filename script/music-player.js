@@ -5,7 +5,7 @@ export const MUSIC_TRACKS=Object.freeze({
     wolf:'./sounds/Forest%20Final%20Boss.mp3',
     ending:'./sounds/ending-constellation.mp3',
 });
-export const roadMusicTrack=stage=>['map','pond','climb','battleReady'].includes(stage)?'map':'intro';
+export const roadMusicTrack=stage=>['map','reef','pond','climb','battleReady'].includes(stage)?'map':'intro';
 export function musicEnvelope(time,duration){
     const fadeIn=Math.min(1,Math.max(0,time)/1.5);
     const fadeOut=Number.isFinite(duration)&&duration>0?Math.min(1,Math.max(0,duration-time)/2):1;

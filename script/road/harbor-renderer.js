@@ -40,11 +40,11 @@ export function createHarborScene(world,state,onError){
             prop(12,1242,190,220,136);prop(10,1250,224,204,277);
             prop(state.chestOpened?8:7,1252,613,200,200,776,true);
         }else{
-            ctx.fillStyle='#070b13';ctx.fillRect(0,0,width,height);stamp(ctx,0,60,10,880,1760,true);
+            ctx.fillStyle='#000';ctx.fillRect(0,0,width,height);stamp(ctx,0,60,10,880,1760,true);
             FURNITURE.forEach(([i,x,y,w,h])=>prop(i,x,y,w,h,i===7?839:y+h));
             glow(746,701,185);
         }
-        for(const note of HARBOR_NOTES.filter(n=>n.room===room&&!state.notes.includes(n.id)))prop(room==='deck'?9:12,...note.paper,note.depth);
+        for(const note of HARBOR_NOTES.filter(n=>n.room===room))prop(room==='deck'?9:12,...note.paper,note.depth);
         ready=true;water?.(0);
     }).catch(()=>{if(world.isConnected)onError();});
     let last=-1;

@@ -11,19 +11,15 @@
     <link rel="stylesheet" href="style/ending.css">
     <link rel="stylesheet" href="style/road.css">
     <link rel="stylesheet" href="style/harbor.css">
+    <link rel="stylesheet" href="style/reef.css">
     <link rel="stylesheet" href="style/battle.css?v=38">
     <link rel="stylesheet" href="start/start.css">
-    <link rel="stylesheet" href="start/opening.css">
     <script type="module" src="script/main.js?v=52"></script>
     <script type="module" src="start/start.js"></script>
-    <script type="module" src="start/opening.js"></script>
 </head>
 
-<body class="opening-pending">
-    <dialog id="harbor-opening" aria-label="별섬으로 향하는 여정의 시작">
-        <canvas width="1672" height="941" role="img" aria-label="밤바다를 바라보며 부두 끝에 앉은 소녀와 고양이. 시선이 별섬을 가리키는 별로 향합니다."></canvas>
-        <button type="button" class="opening-skip" autofocus>건너뛰기</button>
-    </dialog>
+<body>
+    <!-- 항해 기준 선택 뒤에 넣을 컷씬은 추후 연결합니다. -->
     <nav class="screen-navigation" aria-label="화면 선택">
         <button type="button" id="show-road">Road</button>
         <button type="button" id="show-battle">Battle</button>
@@ -31,33 +27,14 @@
 
     <main>
         <section id="Start" class="start-screen screen-active" aria-labelledby="start-title">
-            <header class="start-header">
-                <a class="start-brand" href="#Start" aria-label="Gaming Cat 시작 화면">
-                    <span class="start-brand-mark" aria-hidden="true">G</span>
-                    <span>Gaming Cat</span>
-                </a>
-            </header>
-
             <div class="start-content">
-                <div class="start-welcome" aria-live="polite">
-                    <img src="./images/character/cat/cat_front.png" alt="티니">
-                    <p class="start-message-label">티니와 함께하는 여정</p>
-                    <h1 id="start-title">어떤 길을 걸어볼까요?</h1>
-                    <p class="start-description">숲속의 갈림길에서 티니의 이야기를 듣고, 당신만의 선택으로 길을 만들어 보세요.</p>
+                <h1 id="start-title">모험에서 나는 어떤 것을 우선하는가?</h1>
+                <div class="start-choices" role="group" aria-labelledby="start-title">
+                    <button type="button" data-criterion="safety">안전하게</button>
+                    <button type="button" data-criterion="speed">빠르게</button>
+                    <button type="button" data-criterion="discovery">새롭게</button>
                 </div>
-
-                <form id="start-form" class="start-composer" aria-label="게임 시작">
-                    <input type="text" placeholder="AI에게 건넬 말을 입력해 보세요…" aria-label="AI에게 건넬 말" autocomplete="off">
-                    <button type="submit" aria-label="게임 시작">
-                        <span aria-hidden="true">↑</span>
-                    </button>
-                </form>
-                <p class="start-footnote">보내기 버튼을 누르면 숲길이 시작됩니다.</p>
             </div>
-
-            <footer class="start-footer">
-                <span>AI와 대화하며, 내가 얼마나 기대고 어떻게 선택하는지 돌아봅니다.</span>
-            </footer>
         </section>
 
         <section id="Road" class="screen-active road-screen" aria-label="Road 화면">
@@ -72,7 +49,7 @@
             <section id="road-chat-panel" class="road-chat-panel" aria-labelledby="road-chat-title" hidden>
                 <header class="road-chat-header">
                     <img src="./images/character/cat/cat_front.png" alt="">
-                    <div><h2 id="road-chat-title">티니</h2><span>숲길을 안내하는 고양이</span></div>
+                    <div><h2 id="road-chat-title">티니</h2><span>항해를 돕는 고양이</span></div>
                     <button type="button" id="road-chat-close" aria-label="티니 대화 닫기">×</button>
                 </header>
                 <div id="road-chat-log" class="road-chat-log" role="log" aria-label="티니와의 대화" aria-live="polite" aria-relevant="additions"></div>
