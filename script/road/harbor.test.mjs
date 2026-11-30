@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { NOTES, PASSWORD } from './content.js';
 import { freshState, restoreState } from './model.js';
 import { discoverNote } from './forest.js';
-import { HARBOR_NOTES, HARBOR_SIZE, harborCanWalk, harborTargets, nearbyHarborTarget, changeHarborRoom, unlockHarborChest } from './harbor-layout.js';
+import { HARBOR_NOTES, HARBOR_SIZE, harborCanWalk, harborTargets, nearbyHarborTarget, canUseHarborTarget, changeHarborRoom, unlockHarborChest, harborObstacles } from './harbor-layout.js';
 
 test('all four original clue texts and password are retained with 2/1/1 placement',()=>{
     assert.deepEqual(HARBOR_NOTES.map(n=>n.text),NOTES.map(n=>n.text));
@@ -64,4 +64,24 @@ test('chest is interactive from every accessible side, including the upper deck 
         assert.equal(nearbyHarborTarget(player,'deck')?.id,'chest');
     }
     assert.notEqual(nearbyHarborTarget({x:1200,y:520},'deck')?.id,'chest');
+});
+
+test('found notes can be reread from afar; unread notes and the chest still need a visit',()=>{
+    const s=freshState(),[leaf,moon]=HARBOR_NOTES;s.harborRoom='deck';s.player={x:1352,y:600};
+    assert.equal(canUseHarborTarget(s,leaf),false);
+    s.player={x:leaf.x,y:leaf.y};assert.equal(canUseHarborTarget(s,leaf),true);
+    discoverNote(s,leaf);s.player={x:1352,y:600};
+    assert.equal(canUseHarborTarget(s,leaf),true);
+    assert.equal(canUseHarborTarget(s,moon),false);
+    assert.equal(canUseHarborTarget(s,{id:'chest'}),false);
+});
+
+test('unread notes peek out from behind a prop; found notes are drawn in front of it',()=>{
+    for(const note of HARBOR_NOTES){
+        const [x,y,w,h]=note.paper;
+        const covers=harborObstacles(note.room).filter(([a,b,bw,bh])=>x<a+bw&&x+w>a&&y<b+bh&&y+h>b);
+        assert.ok(covers.length,note.id+' paper is not tucked behind anything');
+        assert.ok(covers.every(([a,b,bw,bh])=>!(x>=a&&x+w<=a+bw&&y>=b&&y+h<=b+bh)),note.id+' paper is fully hidden');
+        assert.ok(note.foundDepth>note.depth+1,note.id+' found paper stays behind its prop');
+    }
 });

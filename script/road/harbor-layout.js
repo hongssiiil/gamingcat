@@ -6,12 +6,15 @@ export const HARBOR_START = { x:340, y:483 };
 export const CRATES = [[60,225],[158,225],[60,330],[158,330],[485,220],[585,220],[485,325],[585,325],[60,576],[158,576],[256,576],[1207,337,86,93],[1416,380,86,93]];
 export const BARRELS = [[270,350],[420,600],[1435,490],[405,350]];
 export const LAMPS = [[395,235],[582,590],[365,480]];
+// Unread notes are tucked behind cargo so only a corner peeks out (`depth`
+// sits just under the covering prop). Once found, a note is drawn above that
+// prop at `foundDepth` and shows its symbol.
 const places = [
     {room:'deck',x:258,y:278,site:'부두 북쪽 상자 틈',paper:[234,253,32,38],depth:323},
     {room:'deck',x:354,y:628,site:'부두 남쪽 상자 틈',paper:[330,604,32,38],depth:674},
     {room:'deck',x:1300,y:389,site:'갑판 왼쪽 상자 틈',paper:[1277,360,32,38],depth:429},
     {room:'cabin',x:404,y:622,site:'선실 책장 틈',paper:[378,590,24,32],depth:679},
-];
+].map(p=>({...p,foundDepth:p.depth+2}));
 export const HARBOR_NOTES = NOTES.map((note,i)=>({...note,...places[i]}));
 export const CHEST = {id:'chest',room:'deck',x:1352,y:728,site:'잠긴 보물상자',interactionBox:[1293,675,118,101]};
 export const CABIN_ENTRY = {id:'cabin-entry',room:'deck',x:1352,y:333,site:'선실로 내려가는 계단'};
@@ -59,6 +62,12 @@ export function nearbyHarborTarget(player,room='deck'){
         if(d<=range&&d<distance){result=target;distance=d;}
     }
     return result;
+}
+// A note already found can be reread from anywhere; everything else needs the
+// player to walk up to it first.
+export function canUseHarborTarget(state,target){
+    if(state.notes?.includes(target.id))return true;
+    return nearbyHarborTarget(state.player,state.harborRoom)?.id===target.id;
 }
 export function restoreHarbor(state){
     if(state.harborVersion!==1){state.harborRoom='deck';state.player={...HARBOR_START};state.harborVersion=1;}

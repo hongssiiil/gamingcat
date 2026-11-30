@@ -99,8 +99,9 @@
 #Road .road-paw { font-size:15px; filter:grayscale(1); }
 #Road .road-stone small { position:absolute; top:4px; left:7px; font-size:8px; color:#d9e9c3; }
 #Road .road-current-marker { position:absolute; bottom:3px; font-size:8px; color:#edff9c; }
-#Road .climb .road-puzzle-board { background:repeating-linear-gradient(0deg,#3b4240 0 32px,#2d3633 32px 36px); box-shadow:none; }
-#Road .climb .road-stone { background:#576064; border-color:#87908a; box-shadow:0 5px 0 #242c2f; }
+/* 폭풍우 퍼즐: a dark stormy sea with slanted pixel rain instead of rock. */
+#Road .climb .road-puzzle-board { background:repeating-linear-gradient(115deg,transparent 0 14px,#6f9cc433 14px 16px),repeating-linear-gradient(0deg,#27384a 0 32px,#22303f 32px 36px); box-shadow:none; }
+#Road .climb .road-stone { background:#6a7789; border-color:#a8b3c1; border-radius:0; box-shadow:inset 3px 3px #a8b3c1,inset -3px -3px #3c4656,0 5px 0 #1a2330; }
 #Road .road-puzzle-wrap .road-actions { justify-content:center; }
 #Road #road-modal { background:#e5cda6; background-clip:padding-box; color:#3f3224; border:22px solid transparent; border-image:url("../images/road/Dialogue_UI.png") 80 110 fill / 22px / 0 stretch; border-radius:0; image-rendering:pixelated; width:min(570px,calc(100vw - 28px)); max-height:85dvh; padding:18px; box-shadow:none; }
 #Road #road-modal::backdrop { background:#050c10cc; }
@@ -113,10 +114,11 @@
 #Road .road-modal-top h2 { font-size:19px; font-weight:500; }
 #Road #road-modal[data-layout="sign"] .road-modal-top { justify-content:flex-end; }
 #Road #road-modal[data-layout="note"] .road-modal-top { justify-content:flex-end; }
+#Road #road-modal[data-layout="note"] { width:min(680px,calc(100vw - 28px)); min-height:330px; padding:24px; }
 #Road #road-modal[data-layout="note"] .road-modal-top h2 { display:none; }
-#Road #road-modal[data-layout="note"] #road-modal-body { display:flex; flex-direction:column; align-items:center; gap:10px; text-align:center; }
-#Road #road-modal[data-layout="note"] .road-note-record-icon { width:64px; height:64px; }
-#Road #road-modal[data-layout="note"] #road-modal-body p { max-width:38ch; margin:0; }
+#Road #road-modal[data-layout="note"] #road-modal-body { display:flex; flex-direction:column; align-items:center; gap:22px; text-align:center; padding:8px 0 20px; }
+#Road #road-modal[data-layout="note"] .road-note-record-icon { width:80px; height:80px; }
+#Road #road-modal[data-layout="note"] #road-modal-body p { max-width:30ch; margin:0; color:#302013; font:700 clamp(18px,2.2vw,24px)/1.8 var(--game-font-emphasis); word-break:keep-all; text-wrap:balance; }
 #Road #road-modal[data-layout="sign"] #road-modal-body>p:first-child { margin:16px 0 28px; }
 #Road #road-modal-close { font-size:18px; padding:0 6px; }
 #Road #road-modal-body { font-size:14px; }
@@ -332,6 +334,8 @@ body:has(#Road.screen-active) .screen-navigation button:focus-visible { outline:
 #Road .road-message p { margin:0; white-space:pre-wrap; line-height:1.8; }
 #Road .road-message-player { margin-left:auto; padding:10px 13px; background:#38483c; border:0; box-shadow:none; }
 #Road .road-message-player .road-message-author { color:#d1d8ba; }
+#Road .road-chat-log:focus-visible { outline:2px dashed #d0bd86; outline-offset:-4px; }
+#Road .road-message.is-browsing { outline:2px dashed #d0bd86; outline-offset:5px; }
 #Road .road-message-cost { display:block; margin-top:8px; color:#9ba78f; font-size:10px; }
 #Road .road-chat-form { padding:10px 12px 12px; background:#1d2823; }
 #Road .road-chat-composer { display:flex; align-items:flex-end; gap:8px; border:2px solid #65715a; background:#28372e; padding:8px; box-shadow:inset 2px 2px #16211b; }
@@ -437,23 +441,23 @@ body:has(#Road.screen-active) .screen-navigation button:focus-visible { outline:
 }
 
 /* Obstacles open over the journey map, keeping the player's place visible. */
-#Road #road-help { left:auto; right:18px; bottom:14px; z-index:20; min-height:64px; display:flex; gap:10px; padding:6px 12px 6px 6px; border:3px solid #8a7046; border-image:none; background:#f0dfb0; color:#40351f; box-shadow:inset 2px 2px #fff3cf,inset -2px -2px #c8af7a,4px 4px #16211b; text-shadow:none; }
-#Road #road-help img { width:48px; height:48px; padding:4px; background:#fff0ca; filter:none; }
+#Road #road-help { left:auto; right:18px; bottom:14px; z-index:20; min-height:76px; display:flex; gap:12px; padding:7px 15px 7px 7px; border:3px solid #8a7046; border-image:none; background:#f0dfb0; color:#40351f; box-shadow:inset 2px 2px #fff3cf,inset -2px -2px #c8af7a,4px 4px #16211b; text-shadow:none; }
+#Road #road-help img { width:58px; height:58px; padding:4px; background:#fff0ca; filter:none; }
 #Road #road-help .road-help-copy { padding:0; background:none; border:0; box-shadow:none; color:#40351f; font-size:14px; }
-#Road #road-help strong { display:block; font: bold 16px/1.2 var(--game-font-emphasis); letter-spacing:2px; }
-#Road #road-help small { display:block; margin-top:5px; color:#665134; font-size:11px; }
+#Road #road-help strong { display:block; font: bold 19px/1.2 var(--game-font-emphasis); letter-spacing:2px; }
+#Road #road-help small { display:block; margin-top:5px; color:#665134; font-size:13px; }
 #Road #road-help .road-help-nudge { position:absolute; right:0; bottom:calc(100% + 12px); padding:9px 12px; white-space:nowrap; background:#fff1c8; border:3px solid #8a7046; box-shadow:3px 3px #16211b; color:#493822; font-size:12px; }
 #Road #road-help .road-help-nudge::after { content:''; position:absolute; right:24px; bottom:-9px; width:10px; height:10px; background:#fff1c8; border-right:3px solid #8a7046; border-bottom:3px solid #8a7046; transform:rotate(45deg); }
 #Road #road-help.needs-help { animation:road-help-hop .7s ease-in-out 3; border-color:#d8ac43; }
-#Road .road-chat-panel { bottom:100px; }
+#Road .road-chat-panel { bottom:114px; }
 @keyframes road-help-hop { 50% { transform:translateY(-5px); } }
 @media(max-width:760px) {
-    #Road #road-help { right:12px; bottom:10px; min-height:52px; padding:4px 8px 4px 4px; gap:6px; }
-    #Road #road-help img { width:36px; height:36px; }
+    #Road #road-help { right:12px; bottom:10px; min-height:62px; padding:5px 10px 5px 5px; gap:7px; }
+    #Road #road-help img { width:44px; height:44px; }
     #Road .road-token-change { font-size:13px; }
-    #Road #road-help strong { font-size:13px; }
-    #Road #road-help small { font-size:10px; margin-top:3px; }
-    #Road .road-chat-panel { bottom:80px; height:min(500px,calc(100dvh - 100px)); }
+    #Road #road-help strong { font-size:16px; }
+    #Road #road-help small { font-size:12px; margin-top:3px; }
+    #Road .road-chat-panel { bottom:92px; height:min(500px,calc(100dvh - 112px)); }
 }
 @media(prefers-reduced-motion:reduce) { #Road #road-help.needs-help { animation:none; } }
 #Road.road-forest-scene:is([data-stage="pond"],[data-stage="climb"]) .road-view { position:absolute; inset:0; width:100%; height:100dvh; padding:0; overflow:hidden; }
@@ -703,7 +707,7 @@ body:has(#Road.screen-active) .screen-navigation button:focus-visible { outline:
 }
 #Road .road-puzzle-dock .road-stone { border:2px solid #98a79c; padding:2px; min-width:0; min-height:0; box-shadow:2px 2px #24372c,inset 1px 1px #a0b2ab; }
 #Road .road-puzzle-dock .road-stone:not(.is-lit) { background:#607174; color:#edf3dd; }
-#Road .road-puzzle-dock .climb .road-stone:not(.is-lit) { background:#576064; }
+#Road .road-puzzle-dock .climb .road-stone:not(.is-lit) { background:#6a7789; }
 #Road .road-puzzle-dock .road-stone small { left:2px; top:2px; font-size:clamp(6px,.8cqw,9px); }
 #Road .road-puzzle-dock .road-stone-code { font-size:clamp(14px,2.1cqw,24px); }
 #Road .road-puzzle-dock .road-paw-cluster .road-pixel-icon { width:90%; height:90%; max-width:30px; max-height:30px; }
@@ -749,4 +753,50 @@ body:has(#Road.screen-active) .screen-navigation button:focus-visible { outline:
 }
 #Road #road-flow-dialog .intro-paper .intro-choice:active:not(:disabled) {
     background:#dbc096; box-shadow:inset 3px 3px #b79869,inset -2px -2px #efdbb5;
+}
+/* A compact item acquisition panel, using the existing parchment frame. */
+#Road #road-modal[data-layout="chest-open"] { width:min(840px,calc(100vw - 28px)); min-height:min(426px,calc(100dvh - 32px)); padding:38px 28px; }
+#Road #road-modal[data-layout="chest-open"] #road-modal-close { display:none; }
+#Road #road-modal[data-layout="chest-open"] .road-modal-top { justify-content:center; }
+#Road #road-modal[data-layout="chest-open"] h2 { margin:0 0 24px; font-size:26px; font-weight:bold; text-align:center; }
+#Road #road-modal[data-layout="chest-open"] #road-modal-body { display:flex; flex-direction:column; align-items:center; gap:24px; text-align:center; }
+#Road .road-chest-item { display:flex; flex-direction:column; align-items:center; gap:8px; margin:0; }
+#Road .road-chest-slot { display:grid; place-items:center; width:68px; height:68px; border:4px solid #59412b; background:#aa8655; box-shadow:inset 3px 3px #705234,inset -3px -3px #d5b780,2px 2px #f6e3bb; }
+#Road .road-chest-slot .road-pixel-icon { display:block; width:48px; height:48px; image-rendering:pixelated; }
+#Road #road-modal[data-layout="chest-open"] #road-modal-body>p { max-width:42ch; margin:0; font-size:16px; line-height:1.6; word-break:keep-all; text-wrap:balance; }
+#Road #road-modal[data-layout="chest-open"] .road-chest-continue { margin:2px 0 3px; padding:12px 32px; min-height:48px; max-width:100%; font-size:16px; }
+#Road #road-modal[data-layout="chest-open"] .road-chest-continue:is(:hover,:focus-visible) { border-color:#ffe6a5; background:#876d47; color:#fff4d7; box-shadow:inset 2px 2px #d9ba7b,inset -2px -2px #51402a,0 3px #2c251c; }
+@media(max-width:400px) {
+    #Road #road-modal[data-layout="chest-open"] { padding:12px 10px; }
+    #Road #road-modal[data-layout="chest-open"] h2 { font-size:20px; }
+    #Road #road-modal[data-layout="chest-open"] .road-chest-continue { padding-inline:20px; font-size:14px; }
+}
+
+/* Keep the compact counter and restart control anchored to the screen corner. */
+#Road .road-header .road-resources {
+    position:fixed; z-index:6;
+    top:max(12px,env(safe-area-inset-top)); right:max(12px,env(safe-area-inset-right));
+    transform:scale(.8); transform-origin:top right;
+    display:flex; flex-direction:column; flex-wrap:nowrap; align-items:stretch;
+    gap:calc(var(--battle-scale,1) * 10px); max-width:none;
+    pointer-events:auto;
+}
+#Road .road-header #road-token {
+    display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box;
+    min-height:calc(var(--battle-scale,1) * 72px);
+    padding:calc(var(--battle-scale,1) * 16px) calc(var(--battle-scale,1) * 20px);
+    border:calc(var(--battle-scale,1) * 8px) solid transparent;
+    border-image:url('../images/road/pixel-frame.svg') 8 fill / calc(var(--battle-scale,1) * 8px) / 0 stretch;
+    font-size:calc(var(--battle-scale,1) * 26px); line-height:1; white-space:nowrap;
+    color:#f4e3b1; background:#202b22;
+    text-shadow:calc(var(--battle-scale,1) * 2px) calc(var(--battle-scale,1) * 2px) #161d16;
+}
+#Road .road-header #road-token::before { content:'◆ '; color:#ddba68; }
+#Road .road-header #road-restart {
+    align-self:center; font-size:calc(var(--battle-scale,1) * 16px);
+    padding:calc(var(--battle-scale,1) * 8px) calc(var(--battle-scale,1) * 16px);
+}
+#Road .road-header .road-token-change {
+    position:absolute; top:0; right:calc(var(--battle-scale,1) * 8px);
+    font-size:calc(var(--battle-scale,1) * 24px); pointer-events:none;
 }

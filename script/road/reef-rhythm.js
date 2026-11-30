@@ -3,14 +3,25 @@ export const NOTE_SYMBOLS={up:'↑',right:'→',down:'↓',left:'←'};
 export const RHYTHM_LEAD_IN=2.6;
 export const RHYTHM_INTERVAL=.75;
 export const RHYTHM_WINDOW=.18;
-export const noteTime=index=>RHYTHM_LEAD_IN+index*RHYTHM_INTERVAL;
-export const createSurveyRhythm=()=>({elapsed:0,hits:0,reveal:0,status:'playing',wait:0,flash:0,attempt:1});
+// Presses this far before the next note are stray taps and are ignored,
+// as in most rhythm games; nearer than this, a press must be on time.
+export const RHYTHM_EARLY_IGNORE=.4;
+// Notes sit on a beat grid (in beats after the first note). The pickup on
+// 2.5 gives the phrase a real rhythm instead of an even metronome.
+export const SURVEY_BEATS=[0,1,2,2.5,3];
+export const noteTime=index=>RHYTHM_LEAD_IN+(SURVEY_BEATS[index]??SURVEY_BEATS.at(-1)+index-SURVEY_BEATS.length+1)*RHYTHM_INTERVAL;
+// Timing grades, by distance from the note in seconds.
+export const RHYTHM_GRADES=[['perfect',.06],['great',.12],['good',RHYTHM_WINDOW]];
+export const createSurveyRhythm=()=>({elapsed:0,hits:0,reveal:0,status:'playing',wait:0,flash:0,attempt:1,combo:0,grade:null});
 
-function miss(rhythm){rhythm.status='retry';rhythm.wait=1;rhythm.flash=0;return 'miss';}
+function miss(rhythm){rhythm.status='retry';rhythm.wait=1;rhythm.flash=0;rhythm.combo=0;rhythm.grade=null;return 'miss';}
 export function pressSurveyNote(rhythm,direction){
     if(!rhythm||rhythm.status!=='playing'||!Object.hasOwn(NOTE_SYMBOLS,direction))return null;
-    if(direction!==SURVEY_NOTES[rhythm.hits]||Math.abs(rhythm.elapsed-noteTime(rhythm.hits))>RHYTHM_WINDOW+1e-9)return miss(rhythm);
-    rhythm.hits++;rhythm.flash=.3;
+    const delta=rhythm.elapsed-noteTime(rhythm.hits);
+    if(delta<-RHYTHM_EARLY_IGNORE-1e-9)return 'early';
+    if(direction!==SURVEY_NOTES[rhythm.hits]||Math.abs(delta)>RHYTHM_WINDOW+1e-9)return miss(rhythm);
+    rhythm.grade=RHYTHM_GRADES.find(([,limit])=>Math.abs(delta)<=limit+1e-9)[0];
+    rhythm.hits++;rhythm.combo=(rhythm.combo??0)+1;rhythm.flash=.3;
     if(rhythm.hits===SURVEY_NOTES.length){rhythm.status='clear';rhythm.wait=.8;}
     return 'hit';
 }
@@ -40,20 +51,74 @@ export function restoreSurveyRhythm(value){
         (value.status==='playing'&&value.elapsed>noteTime(value.hits)+RHYTHM_WINDOW))return createSurveyRhythm();
     return {...value,reveal:Number.isFinite(value.reveal)?Math.max(0,Math.min(5,value.reveal)):value.hits,
         flash:Number.isFinite(value.flash)?Math.max(0,Math.min(.3,value.flash)):0,
-        attempt:Number.isInteger(value.attempt)&&value.attempt>0?value.attempt:1};
+        attempt:Number.isInteger(value.attempt)&&value.attempt>0?value.attempt:1,
+        combo:Number.isInteger(value.combo)&&value.combo>=0&&value.combo<=value.hits?value.combo:value.hits,
+        grade:RHYTHM_GRADES.some(([name])=>name===value.grade)?value.grade:null};
 }
 
+// ---- Sound: a short count-in, a soft beat under the notes, a melody that
+// each hit plays one note of, and small cues for a miss and a clear. All of it
+// is synthesised, respects the music mute/volume, and never blocks the game.
 let beatAudio;
-export function playSurveyBeep(settings={volume:.5,muted:false}){
-    if(settings.muted||settings.volume<=0)return;
+function audio(settings){
+    if(settings.muted||settings.volume<=0)return null;
+    const AudioContext=globalThis.AudioContext??globalThis.webkitAudioContext;if(!AudioContext)return null;
+    beatAudio??=new AudioContext();
+    if(beatAudio.state==='suspended')beatAudio.resume().catch(()=>{});
+    return beatAudio;
+}
+function tone(ctx,settings,{freq,to=freq,type='sine',start=0,length=.12,level=.12}){
+    const oscillator=ctx.createOscillator(),gain=ctx.createGain(),now=ctx.currentTime+start;
+    oscillator.type=type;oscillator.frequency.setValueAtTime(freq,now);
+    if(to!==freq)oscillator.frequency.exponentialRampToValueAtTime(to,now+length*.6);
+    gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(level*settings.volume,now+.008);gain.gain.exponentialRampToValueAtTime(.001,now+length-.01);
+    oscillator.connect(gain);gain.connect(ctx.destination);oscillator.start(now);oscillator.stop(now+length);
+    oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
+}
+// C major pentatonic phrase: hitting all five notes plays a little tune.
+const MELODY=[523.25,659.25,783.99,880,1046.5];
+export function playSurveyBeep(settings={volume:.5,muted:false},step=0){
     try{
-        const AudioContext=globalThis.AudioContext??globalThis.webkitAudioContext;if(!AudioContext)return;
-        beatAudio??=new AudioContext();
-        if(beatAudio.state==='suspended')beatAudio.resume().catch(()=>{});
-        const oscillator=beatAudio.createOscillator(),gain=beatAudio.createGain(),now=beatAudio.currentTime;
-        oscillator.type='sine';oscillator.frequency.setValueAtTime(660,now);oscillator.frequency.exponentialRampToValueAtTime(880,now+.07);
-        gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(.12*settings.volume,now+.008);gain.gain.exponentialRampToValueAtTime(.001,now+.11);
-        oscillator.connect(gain);gain.connect(beatAudio.destination);oscillator.start(now);oscillator.stop(now+.12);
-        oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
+        const ctx=audio(settings);if(!ctx)return;
+        const freq=MELODY[Math.max(0,Math.min(MELODY.length-1,step))];
+        tone(ctx,settings,{freq,to:freq*1.01,type:'triangle',length:.12,level:.16});
     }catch{/* Audio support must never block a successful note. */}
+}
+export function playSurveyMiss(settings={volume:.5,muted:false}){
+    try{const ctx=audio(settings);if(ctx)tone(ctx,settings,{freq:220,to:110,type:'square',length:.22,level:.06});}catch{}
+}
+export function playSurveyClear(settings={volume:.5,muted:false}){
+    try{
+        const ctx=audio(settings);if(!ctx)return;
+        [523.25,659.25,783.99,1046.5].forEach((freq,i)=>tone(ctx,settings,{freq,type:'triangle',start:.05+i*.07,length:.18,level:.13}));
+    }catch{}
+}
+// Call every frame while 해류 타기 is on screen. It plays the count-in and the
+// beat as the rhythm clock passes each half beat, and the miss/clear cues
+// when the round ends. Returns the cue it played, for tests.
+const conductors=new WeakMap();
+export function syncSurveyBeat(rhythm,settings={volume:.5,muted:false}){
+    if(!rhythm)return null;
+    let c=conductors.get(rhythm);
+    if(!c||c.attempt!==rhythm.attempt){c={attempt:rhythm.attempt,next:-6,status:rhythm.status};conductors.set(rhythm,c);}
+    let cue=null;
+    if(c.status!==rhythm.status){
+        if(rhythm.status==='retry'){cue='miss';playSurveyMiss(settings);}
+        else if(rhythm.status==='clear'){cue='clear';playSurveyClear(settings);}
+        c.status=rhythm.status;
+    }
+    if(rhythm.status!=='playing')return cue;
+    const lastBeat=SURVEY_BEATS.at(-1)*2;
+    while(c.next<=lastBeat&&rhythm.elapsed>=RHYTHM_LEAD_IN+c.next/2*RHYTHM_INTERVAL){
+        const half=c.next++;
+        // Skip half beats already long past (e.g. after a pause) instead of a burst.
+        if(rhythm.elapsed-(RHYTHM_LEAD_IN+half/2*RHYTHM_INTERVAL)>.1)continue;
+        try{
+            const ctx=audio(settings);if(!ctx)continue;
+            if(half<0){if(half%2===0){tone(ctx,settings,{freq:half===-2?1568:1175,type:'square',length:.05,level:.05});cue??='count';}}
+            else if(half%2===0){tone(ctx,settings,{freq:140,to:55,length:.16,level:.22});cue??='beat';}
+            else{tone(ctx,settings,{freq:5200,type:'square',length:.03,level:.015});cue??='offbeat';}
+        }catch{}
+    }
+    return cue;
 }

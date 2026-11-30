@@ -107,7 +107,7 @@ export function sendRoadMessage(state, raw, answerFor) {
             ? '지금은 도움을 쓸 문제가 없어요. 숲이나 갈림길, 지도, 퍼즐에서 다시 불러 주세요. 토큰은 사용하지 않았어요.'
             : message.startsWith('/')
                 ? '그 명령은 아직 몰라요. /hint, /plan, /solve 중 하나를 입력해 주세요. 토큰은 사용하지 않았어요.'
-                : '무엇을 도와드릴까요? 작은 단서는 /hint, 해결 순서는 /plan, 정답이 궁금하면 /solve를 입력해 주세요.';
+                : '어떤 방향이 필요해? 작은 단서는 /hint, 해결 순서는 /plan, 정답이 궁금하면 /solve를 입력해 줘~';
         state.chat.push({ command: null, message, stage: state.stage, answer });
     }
     return state.chat.at(-1);

@@ -5,6 +5,8 @@
 #Road .harbor-target { position:absolute; width:44px; height:44px; transform:translate(-50%,-50%); padding:0; border:0; border-image:none; background:transparent; z-index:1900; }
 #Road .harbor-target:hover { background:#ffe0a411; }
 #Road .harbor-target:focus-visible { outline:2px dashed #ffe0a4; }
+#Road .harbor-target.is-found { cursor:pointer; }
+#Road .harbor-note-symbol { position:absolute; width:18px; height:18px; transform:translate(-50%,-50%); pointer-events:none; }
 #Road .harbor-world .road-interaction-prompt { z-index:2000; transform:translate(-50%,-100%) scale(var(--harbor-ui-scale,1)); transform-origin:50% 100%; min-height:36px; }
 #Road #road-modal[data-layout="chest-open"] { text-align:center; }
 #Road .harbor-retry { position:absolute; left:30%; top:40%; }
@@ -14,17 +16,17 @@
 #Road .intro-log-entry dt { font-weight:bold; }
 #Road .intro-log-entry dd { margin:0; }
 #Road #harbor-notebook.harbor-notebook {
-    top:auto; right:18px; bottom:90px; z-index:20;
-    display:block; width:80px; height:100px; min-height:0; overflow:hidden;
+    top:auto; right:18px; bottom:128px; z-index:20;
+    display:block; width:88px; height:110px; min-height:0; overflow:hidden;
     padding:0; border:0; border-image:none;
     background:transparent; color:#493723; text-shadow:none; box-shadow:none;
 }
 #Road #harbor-notebook img { position:absolute; width:169.95%; height:125.94%; max-width:none; left:-32.64%; top:-14.29%; image-rendering:pixelated; pointer-events:none; }
-#Road #harbor-notebook .harbor-note-count { position:absolute; inset:0; display:grid; place-items:center; font-size:21px; font-weight:bold; font-variant-numeric:tabular-nums; pointer-events:none; }
+#Road #harbor-notebook .harbor-note-count { position:absolute; inset:0; display:grid; place-items:center; font-size:23px; font-weight:bold; font-variant-numeric:tabular-nums; pointer-events:none; }
 #Road #harbor-notebook.harbor-notebook:hover { background:transparent; color:#493723; filter:brightness(1.08); }
 #Road #harbor-notebook.harbor-notebook:active { background:transparent; box-shadow:none; }
 #Road #harbor-notebook.harbor-notebook:focus-visible { outline:2px solid #f0d28f; outline-offset:3px; }
 #Road:not([data-stage="forest"]) #harbor-notebook.harbor-notebook { display:none; }
 @media(max-width:600px){
-    #Road #harbor-notebook.harbor-notebook { right:12px; bottom:74px; }
+    #Road #harbor-notebook.harbor-notebook { right:12px; bottom:108px; }
 }

@@ -3,24 +3,42 @@ import {createSurveyRhythm,advanceSurveyRhythm,pressSurveyNote,restoreSurveyRhyt
 
 export const REEF_CHOICES = {
     north: { label:'북쪽 우회', reply:'알겠어. 돌아가는 데 시간이 더 걸리지만, 새 항로로 표시할게.' },
-    channel: { label:'암초 통과', reply:'파도 방향을 보고 안전한 순서를 찾아보자.' },
-    survey: { label:'주변 살피기', reply:'좋아. 물살이 흐르는 방향을 살펴보자.' },
+    channel: { label:'암초 퍼즐', reply:'파도 방향을 보고 안전한 순서를 찾아보자.' },
+    survey: { label:'해류 타기', reply:'좋아. 해류를 타고 숨은 물길을 찾아보자.' },
 };
+// Node 3 is a storm instead of a reef; only the wording changes.
+const STORM_LABELS = { channel:'폭풍우 퍼즐' };
 export const REEF_RECOMMENDATIONS = {
     safety:{choice:'north',text:'앞쪽 암초가 넓으니 북쪽 정박지로 돌아가는 물길을 추천할게.'},
     speed:{choice:'channel',text:'파도가 거칠긴 하지만 암초 사이 물길로 바로 통과하는 게 가장 빨라.'},
-    discovery:{choice:'survey',text:'암초 주변의 파도 흔적부터 살펴보면 숨겨진 물길을 찾을 수 있을 거야.'}
+    discovery:{choice:'survey',text:'암초 주변의 해류를 타면 숨겨진 물길을 찾을 수 있을 거야.'}
+};
+const STORM_RECOMMENDATIONS = {
+    safety:'폭풍우가 거세니 북쪽 정박지로 돌아가는 물길을 추천할게.',
+    speed:'바람이 거칠긴 하지만 폭풍우 한가운데를 바로 지나는 게 가장 빨라.',
+    discovery:'폭풍우 가장자리의 해류를 타면 숨겨진 물길을 찾을 수 있을 거야.'
 };
 export const reefRecommendation=state=>{
-    const recommendation=REEF_RECOMMENDATIONS[state.voyageCriterion]??REEF_RECOMMENDATIONS.safety;
-    return reefNodeId(state)===3?{...recommendation,text:recommendation.text.replaceAll('암초','암벽')}:recommendation;
+    const criterion=REEF_RECOMMENDATIONS[state.voyageCriterion]?state.voyageCriterion:'safety';
+    const recommendation=REEF_RECOMMENDATIONS[criterion];
+    return reefNodeId(state)===3?{...recommendation,text:STORM_RECOMMENDATIONS[criterion]}:recommendation;
 };
+// Korean object particle: 을 after a final consonant, 를 after a vowel.
+export const objectParticle=word=>{const code=word.charCodeAt(word.length-1)-0xac00;return code>=0&&code<11172&&code%28?'을':'를';};
+// Tini's line once the chosen way through is underway or solved.
+export function reefSolvedLine(state,choice=state.reef?.choice){
+    const title=reefTitle(state);
+    if(choice==='north')return `북쪽 우회로 ${title}${objectParticle(title)} 해결했어!`;
+    const label=reefChoiceLabel(state,choice);
+    return label?`${label}${objectParticle(label)} 해결했어!`:'';
+}
 export const REEF_ZOOM_SECONDS=.7;
+export const REEF_PIN_REACH=34;
 export const REEF_ROCKS=[[-27,-32,19,27],[3,-45,23,31],[-2,53,24,25],[40,48,16,22]];
 export const reefNodeId=state=>state.reef?.nodeId===3?3:1;
 export const reefKind=state=>reefNodeId(state)===3?'climb':'pond';
-export const reefTitle=state=>reefNodeId(state)===3?'암벽':'암초 해협';
-export const reefChoiceLabel=(state,choice)=>choice==='channel'&&reefNodeId(state)===3?'암벽 통과':REEF_CHOICES[choice].label;
+export const reefTitle=state=>reefNodeId(state)===3?'폭풍우':'암초 해협';
+export const reefChoiceLabel=(state,choice)=>(reefNodeId(state)===3&&STORM_LABELS[choice])||REEF_CHOICES[choice]?.label;
 const markerIndices={north:2,channel:1,survey:2};
 const phases=['zoom','choice','survey','channel','sailing','zoomOut','complete'];
 const initialReef=()=>({phase:'choice',choice:null,progress:0,inspected:[],surveySolved:false});
@@ -101,8 +119,10 @@ export function reefMarkers(g){
     // Pins sit in open water; the same positions drive rendering and arrival.
     return [
         {choice:'north',x:g.north[2][0],y:g.anchorage[1]-26},
-        {choice:'channel',x:g.node.x-44,y:g.node.y+10},
-        {choice:'survey',x:g.node.x-12,y:g.node.y+112}
+        // The puzzle pin sits in the gap between the reef rocks, well clear of
+        // the ship's starting point, so the three choices read as separate places.
+        {choice:'channel',x:g.node.x+8,y:g.node.y-14},
+        {choice:'survey',x:g.node.x-28,y:g.node.y+100}
     ];
 }
 export const reefChoiceMarkers=(state,g=reefGeometry(state))=>reefMarkers(g).filter(p=>p.choice!=='survey'||!state.reef?.surveySolved);
@@ -154,7 +174,8 @@ export function moveReefBoat(state,dx,dy,dt,width=800){
     const last=reef.trail.at(-1);
     if(Math.hypot((reef.boat.x-last[0])*camera.sx,(reef.boat.y-last[1])*camera.sy)>=4)reef.trail.push([reef.boat.x,reef.boat.y]);
     if(reef.trail.length>12000)reef.trail=reef.trail.filter((_,i)=>i===0||i===reef.trail.length-1||i%2===0);
-    const marker=reefChoiceMarkers(state,g).find(p=>Math.hypot((p.x-reef.boat.x)*camera.sx,(p.y-reef.boat.y)*camera.sy)<15);
+    // Arriving near a pin is enough to choose it; no need to land exactly on it.
+    const marker=reefChoiceMarkers(state,g).find(p=>Math.hypot((p.x-reef.boat.x)*camera.sx,(p.y-reef.boat.y)*camera.sy)<REEF_PIN_REACH);
     if(!marker)return null;
     // Select within reach without snapping the ship to the pin.
     reef.trail.push([reef.boat.x,reef.boat.y]);
