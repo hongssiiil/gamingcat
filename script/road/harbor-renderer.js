@@ -44,7 +44,11 @@ export function createHarborScene(world,state,onError){
             FURNITURE.forEach(([i,x,y,w,h])=>prop(i,x,y,w,h,i===7?839:y+h));
             glow(746,701,185);
         }
-        for(const note of HARBOR_NOTES.filter(n=>n.room===room))prop(room==='deck'?9:12,...note.paper,note.depth);
+        for(const note of HARBOR_NOTES.filter(n=>n.room===room)){
+            // Hidden behind its prop until found, then drawn in front of it.
+            const found=state.notes.includes(note.id);
+            prop(room==='deck'?9:12,...note.paper,found?note.foundDepth:note.depth);
+        }
         ready=true;water?.(0);
     }).catch(()=>{if(world.isConnected)onError();});
     let last=-1;

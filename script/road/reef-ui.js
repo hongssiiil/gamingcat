@@ -1,4 +1,4 @@
-import { REEF_CHOICES, reefRecommendation,reefTitle } from './reef.js';
+import { REEF_CHOICES, reefRecommendation,reefTitle,reefSolvedLine } from './reef.js';
 import {SURVEY_NOTES,NOTE_SYMBOLS,RHYTHM_LEAD_IN,noteTime} from './reef-rhythm.js';
 
 const node=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls;if(text)n.textContent=text;return n;};
@@ -8,8 +8,10 @@ export function reefPanel(state,{back}){
     if(['zoom','zoomOut'].includes(state.reef.phase)){panel.hidden=true;return panel;}
     const reply=node('div','road-reef-reply');reply.setAttribute('role','status');
     const cat=node('img','');cat.src='./images/character/cat/cat_front.png';cat.alt='티니';
-    const message=state.reef.phase==='survey'?'물살에 맞춰 방향키를 눌러 흐름을 따라가자!':state.reef.phase==='choice'?reefRecommendation(state).text:REEF_CHOICES[state.reef.choice].reply;
-    const copy=node('div','');copy.append(node('strong','','티니'),node('p','',message));
+    // Once a way through is chosen and the boat sails on, Tini names what was solved.
+    const message=state.reef.phase==='survey'?'해류에 맞춰 방향키를 눌러 흐름을 타자!':state.reef.phase==='choice'?reefRecommendation(state).text
+        :state.reef.phase==='sailing'?reefSolvedLine(state):REEF_CHOICES[state.reef.choice].reply;
+    const copy=node('div','');copy.append(node('strong','','티니'),node('p','road-reef-line',message));
     reply.append(cat,copy);panel.append(reply);
     if(state.reef.phase!=='choice'){
         if(state.reef.phase==='survey'){
@@ -32,8 +34,13 @@ export function updateReefRhythm(panel,state){
         note.style.left=(8+(noteTime(i)-rhythm.elapsed)/RHYTHM_LEAD_IN*84)+'%';
         note.dataset.hit=String(i<rhythm.hits);
     });
-    const feedback=panel.querySelector('.road-reef-feedback'),message=rhythm.flash>0||rhythm.status==='clear'?'완벽!':'';
+    // Grade and combo for each hit, a nudge after a miss, a cheer on clearing.
+    const grade={perfect:'완벽!',great:'좋아!',good:'괜찮아!'}[rhythm.grade]??'완벽!';
+    const message=rhythm.status==='clear'?'해류를 탔어! '+rhythm.combo+' 콤보':rhythm.status==='retry'?'놓쳤어! 다시 한 번':rhythm.flash>0?grade+(rhythm.combo>1?' '+rhythm.combo+' 콤보':''):'';
+    const feedback=panel.querySelector('.road-reef-feedback');
     if(feedback.textContent!==message)feedback.textContent=message;
+    const line=panel.querySelector('.road-reef-line'),said=rhythm.status==='clear'?reefSolvedLine(state):'해류에 맞춰 방향키를 눌러 흐름을 타자!';
+    if(line&&line.textContent!==said)line.textContent=said;
     const label=`해류 트랙, ${rhythm.hits} / 5 성공, ${rhythm.status==='retry'?'1초 뒤 다시 시작':rhythm.status==='clear'?'물길 발견':NOTE_SYMBOLS[SURVEY_NOTES[rhythm.hits]]+' 방향 입력'}`;
     if(track.getAttribute('aria-label')!==label)track.setAttribute('aria-label',label);
 }

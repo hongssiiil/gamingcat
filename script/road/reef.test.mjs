@@ -51,7 +51,8 @@ test('channel requires the original puzzle and resumes in the narrow passage aft
     assert.equal(restored.events.find(e=>e.type==='reef-complete').choice,'channel');
 });
 test('survey retries after a wrong beat and sails out without another choice',()=>{
-    let s=encounter();s.voyageCriterion='discovery';assert(selectReef(s,'survey'));assert.equal(playReefNote(s,'left'),'miss');
+    let s=encounter();s.voyageCriterion='discovery';assert(selectReef(s,'survey'));
+    assert.equal(playReefNote(s,'left'),'early');tick(s,noteTime(0)-s.reef.rhythm.elapsed);assert.equal(playReefNote(s,'left'),'miss');
     assert.deepEqual(s.completed,[]);assert.equal(s.reef.phase,'survey');
     s=restoreState(JSON.stringify(s));assert.equal(s.reef.rhythm.status,'retry');tick(s,1);
     finishSurvey(s);
@@ -188,12 +189,16 @@ test('each successful beat moves the boat with the revealed path, including a sm
     assert(s.reef.rhythm.reveal>0&&s.reef.rhythm.reveal<=1);
     assert(Math.hypot(s.reef.boat.x-start.x,s.reef.boat.y-start.y)>0);
     assert.deepEqual(s.reef.boat,sampleReefPath(s.reef.surveyPath,s.reef.rhythm.reveal/5));
+    tick(s,noteTime(1)-s.reef.rhythm.elapsed-.1);
     const before={...s.reef.boat};assert.equal(playReefNote(s,'left'),'miss');assert.deepEqual(s.reef.boat,before);
     tick(s,.5);s=restoreState(JSON.stringify(s));tick(s,.5);
     assert(Math.hypot(s.reef.boat.x-start.x,s.reef.boat.y-start.y)<1e-6);
+    // The boat sails at a steady speed, so on the half-beat pickup it may trail
+    // the hits briefly; it always moves forward and never passes them.
+    let last=0;
     for(const [i,key] of SURVEY_NOTES.entries()){
         tick(s,noteTime(i)-s.reef.rhythm.elapsed);assert.equal(playReefNote(s,key),'hit');tick(s,.1);
-        assert(s.reef.rhythm.reveal>i&&s.reef.rhythm.reveal<=i+1);
+        assert(s.reef.rhythm.reveal>last&&s.reef.rhythm.reveal<=i+1);last=s.reef.rhythm.reveal;
         assert.deepEqual(s.reef.boat,sampleReefPath(s.reef.surveyPath,s.reef.rhythm.reveal/5));
     }
     sail(s);assert.equal(s.reef.choice,'survey');assert.equal(s.mapDistance,reefGeometry(s).to);
@@ -233,4 +238,27 @@ test('canceling the unchanged second puzzle returns to its own route selection',
     const restored=restoreState(JSON.stringify(s));assert.equal(restored.stage,'climb');
     assert(cancelNodePuzzle(restored));assert(returnToReef(restored));assert.equal(restored.reef.nodeId,3);
     assert.equal(restored.reefRoutes.length,1);assert(!restored.completed.includes('climb'));
+});
+
+test('reef and storm choices use voyage wording, and Tini names what was solved',async()=>{
+    const {reefSolvedLine,reefChoiceLabel:label,reefTitle:title}=await import('./reef.js');
+    const reef={reef:{nodeId:1}},storm={reef:{nodeId:3}};
+    assert.deepEqual(['north','channel','survey'].map(c=>label(reef,c)),['북쪽 우회','암초 퍼즐','해류 타기']);
+    assert.deepEqual(['north','channel','survey'].map(c=>label(storm,c)),['북쪽 우회','폭풍우 퍼즐','해류 타기']);
+    assert.equal(title(storm),'폭풍우');
+    assert.equal(reefSolvedLine(reef,'north'),'북쪽 우회로 암초 해협을 해결했어!');
+    assert.equal(reefSolvedLine(storm,'north'),'북쪽 우회로 폭풍우를 해결했어!');
+    assert.equal(reefSolvedLine(reef,'channel'),'암초 퍼즐을 해결했어!');
+    assert.equal(reefSolvedLine(storm,'channel'),'폭풍우 퍼즐을 해결했어!');
+    assert.equal(reefSolvedLine(reef,'survey'),'해류 타기를 해결했어!');
+});
+
+test('sailing near a reef pin chooses it without landing exactly on it',async()=>{
+    const {REEF_PIN_REACH}=await import('./reef.js');
+    const s=encounter(),g=reefGeometry(s),pin=reefMarkers(g).find(m=>m.choice==='channel'),camera=reefCamera(s,800,0,1);
+    // Park the boat just outside the old 15px reach, then nudge it towards the pin.
+    s.reef.boat={x:pin.x-(REEF_PIN_REACH-4)/camera.sx,y:pin.y,angle:0};
+    assert.equal(moveReefBoat(s,1,0,1/600),'channel');
+    s.reef.boat={x:pin.x-(REEF_PIN_REACH+20)/camera.sx,y:pin.y,angle:0};
+    assert.equal(moveReefBoat(s,1,0,1/600),null);
 });

@@ -5,10 +5,10 @@ import {endingScenes,SCENE_NAMES,starPositions,endingAnimation,ENDING_DURATION} 
 test('the second passage records its own choice without overwriting the first puzzle record',()=>{
     const nodes=endingScenes({completed:['pond','climb'],events:[
         {type:'reef-complete',nodeId:1,label:'북쪽 우회',choice:'north',recommended:'north',followedRecommendation:true},
-        {type:'reef-complete',nodeId:3,label:'주변 살피기',choice:'survey',recommended:'channel',followedRecommendation:false}
+        {type:'reef-complete',nodeId:3,label:'해류 타기',choice:'survey',recommended:'channel',followedRecommendation:false}
     ]});
     assert.equal(nodes[6].summary,'북쪽 우회');assert.equal(nodes[6].accepted,true);
-    assert.equal(nodes[7].summary,'주변 살피기');assert.equal(nodes[7].accepted,false);assert.equal(nodes[7].recommendation,'암벽 통과');
+    assert.equal(nodes[7].summary,'해류 타기');assert.equal(nodes[7].accepted,false);assert.equal(nodes[7].recommendation,'폭풍우 퍼즐');
 });
 
 test('reef choices remain factual in the existing constellation node without claiming a bypass solved a puzzle',()=>{

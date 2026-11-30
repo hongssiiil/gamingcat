@@ -2,13 +2,17 @@ import { STAGE_STATE, STAGE_SPAN, overviewCamera } from './journey.js';
 import { forkPoint,FORK_END_Y } from './fork-motion.js';
 import { explorationInk, explorationScale, sampleExploration, mapEncounter } from './exploration.js';
 import { CHECKPOINTS } from './content.js';
-import { reefGeometry, reefMapPoint, sampleReefPath, reefCamera, reefChoiceMarkers, reefRecommendation, reefSurveyPath, reefTitle, reefChoiceLabel, REEF_ROCKS, reefSailingPath, reefSailingProgress, sailingMapRoute } from './reef.js';
+import { objectParticle, reefMarkers, reefGeometry, reefMapPoint, sampleReefPath, reefCamera, reefChoiceMarkers, reefRecommendation, reefSurveyPath, reefTitle, reefChoiceLabel, REEF_ROCKS, reefSailingPath, reefSailingProgress, sailingMapRoute } from './reef.js';
 import { BODY_FONT, EMPHASIS_FONT, gameFontsReady } from '../game-fonts.js';
+import { voyageIconRows, PALETTE as VOYAGE_PALETTE, drawVoyageIcon, drawStormIcon } from './voyage-icons.js';
+import { chartClearance, paintSeaChart, CHART_TOP, CHART_BOTTOM, CELL } from './sea-chart.js';
 await gameFontsReady;
 const INK='#29251f';
 const ROAD_INK='#36251c';
 const ROAD_INK_WIDTH=4;
 const SAILING_BLUE='#5C8196';
+const REEF_BANNER_SECONDS=1.2;
+const reducedMotion=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ns=()=>document.createElement('canvas');
 const images={};
 function load(key,url,crop=false){
@@ -85,11 +89,31 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         }
         if(row)lines.push(row);return lines;
     }
+    // Character and enemy art is drawn at a large source size (over 1000px).
+    // Shrinking that straight to ~50px with smoothing off drops whole rows of
+    // pixels, so each size is reduced once in halving steps with high-quality
+    // smoothing, cached, and then drawn 1:1.
+    const spriteCache=new Map();
+    function spriteBitmap(key,a,crop,width,height){
+        const id=key+'|'+width+'x'+height;
+        if(spriteCache.has(id))return spriteCache.get(id);
+        let cur=ns();cur.width=Math.max(1,Math.round(crop[2]));cur.height=Math.max(1,Math.round(crop[3]));
+        cur.getContext('2d').drawImage(a.img,...crop,0,0,cur.width,cur.height);
+        while(cur.width/2>=width&&cur.height/2>=height){
+            const next=ns();next.width=Math.round(cur.width/2);next.height=Math.round(cur.height/2);
+            const c=next.getContext('2d');c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(cur,0,0,next.width,next.height);cur=next;
+        }
+        const out=ns();out.width=width;out.height=height;
+        const c=out.getContext('2d');c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(cur,0,0,width,height);
+        if(spriteCache.size>200)spriteCache.clear();
+        spriteCache.set(id,out);return out;
+    }
     function sprite(key,x,y,height,flip=false){
         const a=images[key];if(!a?.img.complete||!a.img.naturalWidth)return;
-        const crop=a.crop||[0,0,a.img.width,a.img.height],width=Math.round(height*crop[2]/crop[3]);
+        height=Math.max(1,Math.round(height));
+        const crop=a.crop||[0,0,a.img.width,a.img.height],width=Math.max(1,Math.round(height*crop[2]/crop[3]));
         ctx.save();ctx.translate(Math.round(x),Math.round(y));if(flip)ctx.scale(-1,1);
-        ctx.drawImage(a.img,...crop,-Math.round(width/2),-height,width,height);ctx.restore();
+        ctx.drawImage(spriteBitmap(key,a,crop,width,height),-Math.round(width/2),-height);ctx.restore();
     }
     function paper(){
         const img=images.paper.img;
@@ -121,36 +145,13 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         ctx.save();ctx.globalAlpha=.22;ctx.imageSmoothingEnabled=false;
         ctx.drawImage(compassBitmap,Math.round(cx)-40,Math.round(cy)-54);ctx.restore();
     }
-    function stamp(lane,x,y){
-        ctx.save();ctx.translate(x-34,y-60);
-        const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
-        const dark='#574631',shade='#8a7553',light='#c6ae79';
-        if(lane===0){
-            rect(5,24,58,38,dark);rect(8,27,52,33,shade);rect(23,13,22,47,dark);rect(26,16,16,44,light);
-            polygon([[20,15],[34,0],[49,15]],dark);polygon([[24,13],[34,4],[44,13]],shade);
-            for(const tx of [5,47]){rect(tx,19,16,40,dark);rect(tx+3,22,10,35,light);for(let i=0;i<3;i++)rect(tx+i*6,14,4,8,dark);}
-            for(const wx of [12,32,54]){rect(wx,30,4,7,dark);rect(wx,44,4,6,dark);}
-            rect(28,46,12,16,dark);rect(31,49,5,13,'#b29965');
-            line(35,0,35,-9,dark);rect(36,-9,10,5,'#957c50');
-            for(let i=0;i<12;i++)rect(8+i*4%49,37+Math.floor(i/6)*15,5,1,shade);
-        }else if(lane===1){
-            line(34,0,34,53,dark,2);line(52,14,52,50,dark,2);
-            polygon([[29,5],[8,39],[29,39]],dark);polygon([[27,12],[13,36],[27,36]],'#e5d3a8');
-            polygon([[38,5],[38,39],[60,39]],dark);polygon([[40,12],[40,36],[55,36]],'#e5d3a8');
-            polygon([[54,18],[54,43],[67,43]],shade);
-            polygon([[0,47],[68,47],[54,61],[16,61]],dark);
-            polygon([[9,50],[61,50],[51,57],[18,57]],shade);
-            line(5,65,63,65,'#667f7b',2);line(18,69,54,69,'#8b9a85');
-            rect(35,-3,13,5,shade);
-        }else{
-            polygon([[3,55],[32,45],[39,50],[10,61]],dark);polygon([[6,46],[40,56],[35,62],[3,52]],shade);
-            polygon([[12,50],[8,34],[17,39],[20,12],[30,28],[34,23],[39,41],[30,53]],'#9d4d26');
-            polygon([[16,48],[16,35],[23,40],[26,24],[32,42],[29,50]],'#d68c32');
-            polygon([[22,47],[25,38],[28,48]],'#f0c664');
-            const cx=57,cy=45;
-            for(let a=0;a<360;a+=10){const t=a*Math.PI/180,u=(a+10)*Math.PI/180;line(cx+Math.cos(t)*16,cy+Math.sin(t)*16,cx+Math.cos(u)*16,cy+Math.sin(u)*16,dark,2);}
-            polygon([[cx,30],[cx-6,49],[cx+6,49]],'#946342');polygon([[cx,60],[cx-6,43],[cx+6,43]],'#d9c796');
-        }
+    // 16-bit voyage icons (0 돛 · 1 섬 · 2 나침반), centred on x with their
+    // base just below y, on whole pixels so they stay crisp at every zoom.
+    function stamp(lane,x,y,size=1){
+        const rows=voyageIconRows(lane,size);if(!rows.length)return;
+        const w=rows[0].length*2;
+        ctx.save();ctx.imageSmoothingEnabled=false;
+        drawVoyageIcon(ctx,lane,Math.round((x-w/2)/2)*2,Math.round(y/2)*2+6-rows.length*2,2,size);
         ctx.restore();
     }
     function paw(x,y,angle,color=INK){
@@ -208,38 +209,11 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         ctx.restore();
         if(withCompass)compass();
     }
-    function overviewLandmark(path,x,y,reveal){
-        const dark='#51432f',stone='#99835d',light='#d9c39a';
-        const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
-        // Keep the original choice symbol, adding a different settlement around it.
-        ctx.save();ctx.translate(Math.round(x),Math.round(y));
-        if(path.lane===0){
-            ctx.globalAlpha=reveal;
-            for(const side of [-1,1]){
-                const tx=side<0?-42:28;
-                rect(tx,-40,14,38,dark);rect(tx+2,-36,10,32,stone);
-                for(let n=0;n<3;n++)rect(tx+n*5,-44,4,7,dark);
-                rect(tx+5,-30,3,6,dark);rect(tx+4,-15,4,5,dark);
-                if(path.index%2===0){line(tx+6,-44,tx+6,-55,dark);rect(tx+7,-55,9,4,'#875539');}
-            }
-        }else if(path.lane===1&&path.index>0){
-            ctx.globalAlpha=reveal;
-            rect(-43,-46,13,41,dark);rect(-40,-43,7,37,light);
-            polygon([[-45,-46],[-37,-58],[-28,-46]],dark);rect(-39,-39,5,7,'#a38347');
-            rect(-48,-4,91,5,dark);rect(-46,-3,87,2,stone);
-            for(const px of [-43,-28,25,38])rect(px,-3,3,12,dark);
-            for(let n=0;n<3;n++)line(-48+n*7,12,38-n*6,12+n*3,'#7f8a78');
-        }else if(path.lane===2){
-            ctx.globalAlpha=reveal;
-            polygon([[-37,-6],[-14,-46],[15,-6]],dark);
-            polygon([[-32,-8],[-14,-40],[8,-8]],'#b49358');
-            polygon([[-14,-40],[-10,-8],[8,-8]],'#806b47');
-            polygon([[-20,-8],[-14,-29],[-9,-8]],'#3c3629');
-            line(-14,-46,-14,-51,dark,2);line(-34,-7,-42,0,dark);line(13,-7,22,0,dark);
-        }
-        ctx.globalAlpha=1;
-        if(path.lane===2){ctx.translate(18,0);ctx.scale(.85,.85);}
-        stamp(path.lane,0,0);
+    // A chosen island on the map: just its icon, with nothing sketched around it.
+    // A smaller icon is resampled on its pixel grid, so it keeps clean 2px pixels.
+    function overviewLandmark(path,x,y,reveal,iconScale=1){
+        ctx.save();ctx.translate(Math.round(x/2)*2,Math.round(y/2)*2);
+        stamp(path.lane,0,0,iconScale);
         ctx.restore();
     }
     function brushTrail(points,seed,reveal,opacity=1,color=ROAD_INK){
@@ -287,7 +261,7 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         dottedTrail(paths.flatMap(path=>path.points.map(project)),reveal,0,2);
         for(const path of paths){
             const [x,y]=project([path.end.x,path.end.y]);
-            overviewLandmark(path,x,y-4,reveal);
+            overviewLandmark(path,x,y-4,reveal,.9);
         }
         const last=paths.at(-1);
         if(last){
@@ -320,40 +294,111 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         text('05 / 05',715,36,12,'#674b2d','bold','center');
         ctx.restore();
     }
-    function rubble(x,y){
-        ctx.save();ctx.translate(Math.round(x),Math.round(y));
-        for(const [xx,yy,w,h] of [[-22,0,15,12],[-8,-7,19,19],[9,0,15,11],[-4,7,12,7]]){
-            polygon([[xx,yy],[xx+3,yy-h],[xx+w-4,yy-h-2],[xx+w,yy-3],[xx+w-2,yy+3]],'#574f3e');
-            polygon([[xx+2,yy-2],[xx+5,yy-h+2],[xx+w-5,yy-h+1],[xx+w-2,yy-3]],'#a09575');
-            line(xx+5,yy-h+2,xx+w-5,yy-h+1,'#c1b38d',2);
-        }
-        ctx.restore();
-    }
     function warningMarker(x,y,wolf,time){
         y=Math.round(y+Math.sin(time*3)*2);x=Math.round(x);
         ctx.fillStyle='#51402b';ctx.fillRect(x-7,y-4,15,26);
         text('!',x,y-3,21,wolf?'#db684b':'#efc65a','bold','center');
     }
-    function dangerBanner(x,y,enemy=false){
-        const width=226;x=Math.round(Math.max(42,Math.min(W-width-42,x-width/2)));y=Math.round(y);
+    function dangerBanner(x,y,enemy=false,label=''){
+        const message=enemy?'!적을 만났다!':'! '+label+objectParticle(label)+' 만났다 !';
+        ctx.save();ctx.font='15px '+BODY_FONT;const width=Math.max(226,Math.ceil(ctx.measureText(message).width)+40);ctx.restore();x=Math.round(Math.max(42,Math.min(W-width-42,x-width/2)));y=Math.round(y);
         ctx.fillStyle='#4c3929';ctx.fillRect(x-2,y-2,width+4,38);ctx.fillStyle='#efdcab';ctx.fillRect(x,y,width,34);
         for(const yy of [y,y+29])for(let xx=0;xx<width;xx+=12){
             ctx.fillStyle='#ac4d33';ctx.fillRect(x+xx,yy,Math.min(12,width-xx),5);
             polygon([[x+xx+2,yy],[x+xx+8,yy],[x+xx+4,yy+5],[x+xx,yy+5]],'#e5b750');
         }
-        text(enemy?'!여기 적을 만났다!':'! 여기 장애물이 있다 !',x+width/2,y+8,15,'#593f29','bold','center');
+        text(message,x+width/2,y+8,15,'#593f29','bold','center');
+    }
+    // The ship is a sprite on the same 2px pixel grid as the chart and the
+    // voyage icons. It bobs by whole pixels, its pennant flutters between two
+    // frames, and stepped wake dashes drift away from the stern.
+    // A 2px-pixel ship with a tiny red-hooded player and Tini the black cat on deck.
+    const SHIP_W=32,SHIP_H=24;
+    const SHIP_ROWS=[
+        '...............dRRR',
+        '...............dRRRRR',
+        '...............dRRR',
+        '...............d',
+        '........KKKKKKKdKKKKKKKK',
+        '.......KwwwwwwwdwwwwwwccK',
+        '......KwwwwwwwwdwwwwwwwccK',
+        '......KwwwwwwwwdwwwwwwwccK',
+        '......KwwwwwwwwdwwwwwwwccK',
+        '......KwwwwwwwwdwwwwwwwccK',
+        '......KwwwwwwwwdwwwwwwwccK',
+        '.......KcccccccdccccccccK',
+        '........KKKKKKKdKKKKKKKK',
+        '...............d',
+        '..........RRR..d',
+        '..........RFR..d..C.C',
+        '..........rrr..d..CEC',
+        '..........rrr.....CCCC',
+        '...KKKKKKKKKKKKKKKKKKKKKKKKKK',
+        '...KhhhhhhhhhhhhhhhhhhhhhhhhK',
+        '....KbbbbbybbbbbybbbbbybbbbK',
+        '.....KbbbbbbbbbbbbbbbbbbbbK',
+        '......KddddddddddddddddddK',
+        '.......KKKKKKKKKKKKKKKKKK',
+    ].map(row=>row.padEnd(SHIP_W,'.'));
+    const SHIP_FLAG_B=['...............dRRRR','...............dRRR','...............dRRRRR'];
+    const SHIP_PALETTE={...VOYAGE_PALETTE,F:'#e6c4a0',C:'#2b2521',E:'#e2c15a'};
+    // How hard the ship is moving (0 = at rest, 1 = full sail), measured from
+    // its on-screen travel and eased so the splash builds up and settles.
+    let shipMotion={x:null,y:null,time:0,k:0};
+    function shipSplash(x,y,time){
+        const dt=time-shipMotion.time;
+        if(shipMotion.x!==null&&dt>0&&dt<.5){
+            const speed=Math.hypot(x-shipMotion.x,y-shipMotion.y)/dt;
+            const target=Math.min(1,speed/45);
+            shipMotion.k+=(target-shipMotion.k)*Math.min(1,dt*(target>shipMotion.k?6:2.5));
+        }
+        shipMotion={x,y,time,k:shipMotion.k};
+        return reducedMotion?0:shipMotion.k;
     }
     function ship(x,y,time=0,angle=0){
-        ctx.save();ctx.translate(Math.round(x),Math.round(y+Math.sin(time*2.4)*1.2));
-        // The small wooden ship replaces walking footprints on the sea chart.
-        if(Math.cos(angle)<0)ctx.scale(-1,1);
-        line(-28,10,23,10,'#74999a',2);line(-21,14,17,14,'#afc1ad');
-        polygon([[-24,0],[27,0],[18,11],[-15,11]],'#44382b');
-        polygon([[-21,1],[23,1],[16,7],[-13,7]],'#99714a');
-        line(0,-30,0,1,'#4d3e2c',3);
-        polygon([[-3,-29],[-3,-3],[-22,-3]],'#cfb98a');
-        polygon([[4,-26],[22,-3],[4,-3]],'#f0e3bf');
-        ctx.fillStyle='#a44242';ctx.fillRect(2,-30,10,4);ctx.restore();
+        const still=reducedMotion?0:1,bob=Math.round(Math.sin(time*2.4)*still)*2,left=Math.cos(angle)<0;
+        const ox=Math.round(x/2)*2-SHIP_W,oy=Math.round(y/2)*2-(SHIP_H-1)*2;
+        const k=shipSplash(x,y,time),water=oy+(SHIP_H-1)*2,dir=left?-1:1;
+        const stern=left?ox+SHIP_W*2:ox,bow=left?ox+4:ox+SHIP_W*2-4;
+        const px=v=>Math.round(v/2)*2;
+        // Gentle water: no flicker and no bright white. The wake drifts slowly
+        // back from the stern in soft blue-grey dashes, a little longer and wider
+        // when sailing; the foam is a calm, slowly drifting line at the hull;
+        // and the bow lifts at most two small, slow droplets.
+        const trails=3+Math.round(k*2);
+        for(let i=0;i<trails;i++){
+            const t=((time*(.45+k*.25)+i/trails)%1)*still,len=4+Math.round(t*(4+k*4))*2,back=12+Math.round(t*(12+k*14))*2;
+            const spread=Math.round(t*k*2)*2*(i%2?1:-1);
+            ctx.globalAlpha=(1-t)*(1-t)*(.4+.2*k);ctx.fillStyle=i%2?'#a9bcb5':'#8fa8a6';
+            ctx.fillRect(left?stern+back-len:stern-back,water+(i%2)*2+spread,len,2);
+        }
+        if(k>.05){
+            ctx.fillStyle='#c6d2c8';
+            for(let fx=6;fx<SHIP_W*2-6;fx+=2){
+                const a=(Math.sin(fx*.35-time*2*dir)+1)/2;
+                ctx.globalAlpha=k*(.15+.25*a);ctx.fillRect(px(ox+fx),water+2,2,2);
+            }
+        }
+        const drops=Math.round(k*2);
+        for(let i=0;i<drops;i++){
+            const t=((time*1.1+i/2)%1),h=Math.sin(t*Math.PI)*(3+k*4);
+            ctx.globalAlpha=Math.sin(t*Math.PI)*(.25+.25*k);ctx.fillStyle='#c6d2c8';
+            ctx.fillRect(px(bow+dir*(2+t*8)),px(water-2-h),2,2);
+        }
+        // Ripples around the hull even at rest.
+        ctx.globalAlpha=.45*still;ctx.fillStyle='#afc1ad';
+        const r=Math.round((Math.sin(time*1.8)+1)*2)*2;
+        ctx.fillRect(px(ox+4-r),water+4,6,2);ctx.fillRect(px(ox+SHIP_W*2-10+r),water+4,6,2);
+        ctx.globalAlpha=1;
+        const flagB=still&&Math.floor(time*4)%2;
+        SHIP_ROWS.forEach((row,ry)=>{
+            const line=flagB&&ry<3?SHIP_FLAG_B[ry].padEnd(SHIP_W,'.'):row;
+            [...line].forEach((key,rx)=>{
+                if(key==='.')return;
+                ctx.fillStyle=SHIP_PALETTE[key];
+                ctx.fillRect(ox+(left?SHIP_W-1-rx:rx)*2,oy+bob+ry*2,2,2);
+            });
+        });
     }
     function reefRocks(x,y,size=1,scaleY=size){
         ctx.save();ctx.translate(x,y);ctx.scale(size,scaleY);
@@ -442,12 +487,15 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         const project=p=>[p.x*camera.sx+camera.tx,p.y*camera.sy+camera.ty];
         const geometry=reefGeometry(state),zoom=reefMode?(state.reef.zoomProgress??1):0;
         ctx.clearRect(0,0,W,H);paper();
+        const title=reefMode?'나의 항해도 : '+reefTitle(state):'나의 항해도';
+        const instruction=reefMode||state.stage==='pond'?'':puzzleOpen?'장애물을 돌파하는 중':effect?'티니: 길이 이어졌어!':at?'[A][D] 이동 (막힘)':'[A][D] 이동';
+        const instructionX=at||puzzleOpen?W*.29:W*.5;
+        // Pixel sea-chart backdrop over the whole parchment; it fades out as
+        // the map zooms into a reef.
+        // The backdrop follows the same camera as the route, so it zooms and
+        // pans with the map instead of jumping when a reef hands back to it.
+        if(zoom<1)drawSeaChart(state,route,scale,camera,1-zoom,title);
         ctx.save();ctx.beginPath();ctx.rect(28,94,W-56,311);ctx.clip();
-        const scroll=motion.cameraX*scale;
-        ctx.globalAlpha=1-zoom;
-        for(let tile=Math.floor(scroll/720)-1;tile<=Math.floor(scroll/720)+1;tile++){
-            ctx.save();ctx.translate(tile*720-scroll,20);overviewDecorations(1,false);ctx.restore();
-        }
         compass();
         ctx.globalAlpha=1;
         for(const segment of explorationInk(route,state.completed)){
@@ -455,7 +503,6 @@ export function createInkMap(canvas,{width=800,height=480}={}){
             if(Math.max(a[0],b[0])<24||Math.min(a[0],b[0])>W-24)continue;
             dottedTrail([a,b],.34*(1-zoom),segment.from*scale,1,SAILING_BLUE);
         }
-        const reef=state.reef?.phase==='complete'?reefGeometry(state):null;
         if(reefMode&&state.reef.phase!=='zoom'){
             if(state.reef.phase==='choice')for(const marker of reefChoiceMarkers(state,geometry)){
                 reefWaterPath(state.reef.guideOrigin??geometry.entry,marker,project,marker.choice===reefRecommendation(state).choice);
@@ -468,9 +515,6 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         // The same muted blue wake joins the overview and the enlarged map.
         const travelled=sailingMapRoute(state),head=sampleExploration(travelled,state.mapFurthest);
         sailingLine([...travelled.points.filter(p=>p.distance<state.mapFurthest).map(p=>[p.x,p.y]),[head.x,head.y]],project);
-        if(reef){
-            if(state.reef.surveySolved){const [x,y]=project({x:reef.surveySite[0],y:reef.surveySite[1]});ctx.strokeStyle='#386b79';ctx.lineWidth=2;ctx.strokeRect(x-5,y-5,10,10);}
-        }
         ctx.globalAlpha=1;
         for(const node of route.nodes){
             const [x,y]=project(node);if(x< -80||x>W+80)continue;
@@ -499,9 +543,10 @@ export function createInkMap(canvas,{width=800,height=480}={}){
                 ctx.save();ctx.filter='brightness(.48)';sprite(checkpoint.id==='tutorial'?'mole':'wolf',x+3,y+5,52);ctx.restore();
                 warningMarker(x+3,y-92,true,motion.time);
             }else{
-                for(let xx=-29;xx<=29;xx+=8){line(x+xx,y+14,x+xx+3,y+14,'#8f7044');line(x+xx,y-10,x+xx+3,y-10,'#8f7044');}
-                line(x-30,y-10,x-30,y+14,'#8f7044',2);line(x+30,y-10,x+30,y+14,'#8f7044',2);
-                rubble(x,y+1);warningMarker(x-33,y-91,false,motion.time);
+                // The storm hangs over the route and drifts gently until it is passed.
+                const drift=Math.round(Math.sin(motion.time*1.6)*2);
+                ctx.save();ctx.imageSmoothingEnabled=false;drawStormIcon(ctx,Math.round(x)-32+drift,Math.round(y)-38,2);ctx.restore();
+                warningMarker(x-33,y-91,false,motion.time);
             }
             ctx.globalAlpha=1;
         }
@@ -524,18 +569,104 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         }
         const p=reefMode?(state.reef.phase==='sailing'?sampleReefPath(reefSailingPath(state,geometry),reefSailingProgress(state,geometry)):state.reef.boat??geometry.entry):reefMapPoint(state,state.mapDistance)||sampleExploration(route,state.mapDistance);
         const [px,py]=project(p);ship(px,py,motion.time,reefMode?p.angle??0:motion.direction<0?Math.PI:0);
-        if(at&&!puzzleOpen&&!reefMode){const node=route.nodes[at.at-1],[x,y]=project(node);dangerBanner(x,Math.max(99,y-145),at.id==='tutorial'||at.id==='battle');}
+        if(at&&!puzzleOpen&&!reefMode){const node=route.nodes[at.at-1],[x,y]=project(node);dangerBanner(x,Math.max(99,y-145),at.id==='tutorial'||at.id==='battle',at.label);}
         ctx.restore();
-        text(reefMode?'나의 항해도 : '+reefTitle(state):'나의 항해도',48,43,W<600?20:26,INK,'bold');
+        text(title,48,43,W<600?20:26,INK,'bold');
+        if(reefMode){
+            // Like "!적을 만났다!", briefly announce the obstacle as the map zooms in.
+            const key=state.reef.nodeId+':'+(state.reef.trail?.[0]??[]).join(',');
+            if(state.reef.phase==='zoom'&&reefBanner.key!==key)reefBanner={key,start:motion.time};
+            if(reefBanner.key===key&&['zoom','choice'].includes(state.reef.phase)&&motion.time-reefBanner.start<REEF_BANNER_SECONDS)dangerBanner(W/2,W<600?78:96,false,reefTitle(state));
+        }
         if(reefMode&&state.reef.phase!=='zoom'){
-            if(state.reef.phase!=='survey')text('⋯ 실제',48,332,10,SAILING_BLUE);
             text(state.reef.phase==='choice'?'[W][A][S][D] / 방향키로 물길 선택':'',W/2,447,12,'#6b5133','normal','center');
             return;
         }
         if(reefMode)return;
-        line(48,410,W-48,410,'#a68a5d');
-        const instruction=state.stage==='pond'?'':puzzleOpen?'장애물을 돌파하는 중':effect?'티니: 길이 이어졌어!':at?'[A][D] 이동 (막힘)':'[A][D] 이동';
-        text(instruction,at||puzzleOpen?W*.29:W*.5,433,W<600?14:13,'#6b5133','bold','center');
+        if(instruction){
+            // The controls line sits on a small parchment label over the coast.
+            const size=W<600?14:13;ctx.save();ctx.font=size+'px '+BODY_FONT;
+            const half=Math.round(ctx.measureText(instruction).width/2)+14,x=Math.round(instructionX);ctx.restore();
+            ctx.fillStyle='#6b5a42';ctx.fillRect(x-half-2,422,half*2+4,26);
+            ctx.fillStyle='#ead9b0';ctx.fillRect(x-half,424,half*2,22);
+            ctx.fillStyle='#d6c294';ctx.fillRect(x-half,444,half*2,2);
+            text(instruction,x,429,size,'#6b5133','bold','center');
+        }
+    }
+    let reefBanner={key:null,start:0};
+    // The chart strip only depends on the route and the map scale, so it is
+    // painted once and scrolled with the map.
+    let chartCache=null;
+    function seaChart(state,route,sx){
+        const key=route.total.toFixed(2)+'|'+route.nodes.length+'|'+sx.toFixed(4);
+        if(chartCache?.key===key)return chartCache;
+        const rects=[],lines=[{points:route.points.map(p=>[p.x,p.y]),pad:26}];
+        for(const node of route.nodes){
+            rects.push(node.index===0?[node.x-110,node.x+110,node.y-140,node.y+150]:[node.x-100,node.x+100,node.y-230,node.y+60]);
+        }
+        for(const nodeId of [1,3]){
+            const g=reefGeometry(state,{nodeId});if(!g)continue;
+            for(const key of ['north','channel','survey'])lines.push({points:g[key],pad:20});
+            rects.push([g.anchorage[0]-60,g.anchorage[0]+60,g.anchorage[1]-70,g.anchorage[1]+30]);
+            for(const m of reefMarkers(g))rects.push([m.x-40,m.x+40,m.y-30,m.y+50]);
+        }
+        const width=Math.ceil(((route.nodes.at(-1)?.x??route.points.at(-1)?.x??0)+500)*sx);
+        const bitmap=ns();bitmap.width=width;bitmap.height=CHART_BOTTOM-CHART_TOP;
+        const land=paintSeaChart(bitmap.getContext('2d'),chartClearance({rects,lines},{sx,sy:.5,ty:135,width}),width);
+        chartCache={key,bitmap,land};return chartCache;
+    }
+    // A bay edge in screen pixels: full depth across [x0, x1], easing back to
+    // the parchment edge over `ramp` pixels on both sides.
+    function bayEdge(x,{x0,x1,depth,ramp=44}){
+        const d=x<x0?Math.max(0,1-(x0-x)/ramp):x>x1?Math.max(0,1-(x-x1)/ramp):1;
+        return Math.round(depth*(.5-.5*Math.cos(Math.PI*d))/CELL)*CELL;
+    }
+    // Text on the map (title, controls line) sits in bays carved out of the
+    // coast, so the land curves around it like on a hand-drawn chart.
+    function drawSeaChart(state,route,sx,camera,alpha,title){
+        // At map scale the strip is blitted on the 2px grid; while a reef zoom
+        // is in progress it is scaled with the camera (world x = strip x / sx).
+        const chart=seaChart(state,route,sx),atMap=Math.abs(camera.sx-sx)<1e-6&&Math.abs(camera.sy-.5)<1e-6;
+        const left=Math.round(camera.tx/2)*2;
+        const titleSize=W<600?20:26;
+        // Size the bay for the longest map title so it never changes between the
+        // map and a reef close-up (which would make islands pop in or out).
+        ctx.save();ctx.font=titleSize+'px '+EMPHASIS_FONT;const titleWidth=Math.max(ctx.measureText(title).width,ctx.measureText('나의 항해도 : 암초 해협').width);
+        ctx.restore();
+        const bays=[{side:'top',x0:40,x1:48+titleWidth+14,depth:43+titleSize+16-CHART_TOP}];
+        ctx.save();ctx.globalAlpha=alpha;
+        ctx.beginPath();ctx.rect(28,CHART_TOP,W-56,CHART_BOTTOM-CHART_TOP);ctx.clip();
+        ctx.beginPath();ctx.rect(0,0,W,H);
+        for(const bay of bays){
+            const from=Math.floor((bay.x0-(bay.ramp??44))/CELL)*CELL,to=Math.ceil((bay.x1+(bay.ramp??44))/CELL)*CELL;
+            const base=bay.side==='top'?CHART_TOP-1:CHART_BOTTOM+1,sign=bay.side==='top'?1:-1;
+            ctx.moveTo(from,base);
+            for(let x=from;x<=to;x+=CELL){const e=base+sign*bayEdge(x,bay);ctx.lineTo(x,e);ctx.lineTo(x+CELL,e);}
+            ctx.lineTo(to+CELL,base);ctx.closePath();
+        }
+        ctx.clip('evenodd');
+        if(atMap)ctx.drawImage(chart.bitmap,left,CHART_TOP);
+        else{
+            ctx.imageSmoothingEnabled=false;
+            ctx.translate(camera.tx,camera.ty+(CHART_TOP-135)*camera.sy/.5);ctx.scale(camera.sx/sx,camera.sy/.5);
+            ctx.drawImage(chart.bitmap,0,0);
+        }
+        ctx.restore();
+        if(!atMap)return;
+        // Where the title bay cuts into an island, ink a new shoreline along the cut.
+        ctx.save();ctx.globalAlpha=alpha;
+        for(const bay of bays){
+            const ramp=bay.ramp??44;
+            for(let x=Math.floor((bay.x0-ramp)/CELL)*CELL;x<=bay.x1+ramp;x+=CELL){
+                const depth=bayEdge(x,bay);if(depth<CELL)continue;
+                const e=CHART_TOP+depth;
+                for(const [a,b] of chart.land[Math.floor((x-left)/CELL)]??[]){
+                    if(a>=e||b<=e+CELL*2)continue;
+                    ctx.fillStyle='#6b5a42';ctx.fillRect(x,e,CELL,2);ctx.fillStyle='#d8c597';ctx.fillRect(x,e+2,CELL,2);
+                }
+            }
+        }
+        ctx.restore();
     }
     const stampCache=new Map();
     function stampBitmap(lane){

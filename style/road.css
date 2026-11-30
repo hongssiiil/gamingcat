@@ -99,8 +99,9 @@
 #Road .road-paw { font-size:15px; filter:grayscale(1); }
 #Road .road-stone small { position:absolute; top:4px; left:7px; font-size:8px; color:#d9e9c3; }
 #Road .road-current-marker { position:absolute; bottom:3px; font-size:8px; color:#edff9c; }
-#Road .climb .road-puzzle-board { background:repeating-linear-gradient(0deg,#3b4240 0 32px,#2d3633 32px 36px); box-shadow:none; }
-#Road .climb .road-stone { background:#576064; border-color:#87908a; box-shadow:0 5px 0 #242c2f; }
+/* 폭풍우 퍼즐: a dark stormy sea with slanted pixel rain instead of rock. */
+#Road .climb .road-puzzle-board { background:repeating-linear-gradient(115deg,transparent 0 14px,#6f9cc433 14px 16px),repeating-linear-gradient(0deg,#27384a 0 32px,#22303f 32px 36px); box-shadow:none; }
+#Road .climb .road-stone { background:#6a7789; border-color:#a8b3c1; border-radius:0; box-shadow:inset 3px 3px #a8b3c1,inset -3px -3px #3c4656,0 5px 0 #1a2330; }
 #Road .road-puzzle-wrap .road-actions { justify-content:center; }
 #Road #road-modal { background:#e5cda6; background-clip:padding-box; color:#3f3224; border:22px solid transparent; border-image:url("../images/road/Dialogue_UI.png") 80 110 fill / 22px / 0 stretch; border-radius:0; image-rendering:pixelated; width:min(570px,calc(100vw - 28px)); max-height:85dvh; padding:18px; box-shadow:none; }
 #Road #road-modal::backdrop { background:#050c10cc; }
@@ -333,6 +334,8 @@ body:has(#Road.screen-active) .screen-navigation button:focus-visible { outline:
 #Road .road-message p { margin:0; white-space:pre-wrap; line-height:1.8; }
 #Road .road-message-player { margin-left:auto; padding:10px 13px; background:#38483c; border:0; box-shadow:none; }
 #Road .road-message-player .road-message-author { color:#d1d8ba; }
+#Road .road-chat-log:focus-visible { outline:2px dashed #d0bd86; outline-offset:-4px; }
+#Road .road-message.is-browsing { outline:2px dashed #d0bd86; outline-offset:5px; }
 #Road .road-message-cost { display:block; margin-top:8px; color:#9ba78f; font-size:10px; }
 #Road .road-chat-form { padding:10px 12px 12px; background:#1d2823; }
 #Road .road-chat-composer { display:flex; align-items:flex-end; gap:8px; border:2px solid #65715a; background:#28372e; padding:8px; box-shadow:inset 2px 2px #16211b; }
@@ -704,7 +707,7 @@ body:has(#Road.screen-active) .screen-navigation button:focus-visible { outline:
 }
 #Road .road-puzzle-dock .road-stone { border:2px solid #98a79c; padding:2px; min-width:0; min-height:0; box-shadow:2px 2px #24372c,inset 1px 1px #a0b2ab; }
 #Road .road-puzzle-dock .road-stone:not(.is-lit) { background:#607174; color:#edf3dd; }
-#Road .road-puzzle-dock .climb .road-stone:not(.is-lit) { background:#576064; }
+#Road .road-puzzle-dock .climb .road-stone:not(.is-lit) { background:#6a7789; }
 #Road .road-puzzle-dock .road-stone small { left:2px; top:2px; font-size:clamp(6px,.8cqw,9px); }
 #Road .road-puzzle-dock .road-stone-code { font-size:clamp(14px,2.1cqw,24px); }
 #Road .road-puzzle-dock .road-paw-cluster .road-pixel-icon { width:90%; height:90%; max-width:30px; max-height:30px; }
