@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {freshState,walkFork,choose,restoreState} from './model.js';
 import {createForkMotion,updateForkMotion,forkPoint} from './fork-motion.js';
 import {PLAYER_SPEED,CAT_PULL_SPEED,TETHER_LENGTH,FORK_GOAL_Y} from './fork-physics.js';
-const state=()=>{const s=freshState();s.topic='진로';s.stage='fork';return s;};
+const state=()=>{const s=freshState();s.topic='항해';s.stage='fork';return s;};
 test('shared stem and cubic guides still join existing landmarks',()=>{
     for(let lane=0;lane<3;lane++){assert.deepEqual(forkPoint(lane,0),{x:80,y:270});assert.deepEqual(forkPoint(lane,.3),{x:275,y:270});}
 });

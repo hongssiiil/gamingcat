@@ -1,9 +1,23 @@
-const startForm = document.querySelector("#start-form");
-const roadNavigationButton = document.querySelector("#show-road");
+import { beginVoyage, getVoyageCriterion } from '../script/road.js';
 
-startForm.addEventListener("submit", (event) => {
-    event.preventDefault();
+const choices = document.querySelector('.start-choices');
+const roadNavigationButton = document.querySelector('#show-road');
 
-    document.body.classList.add("game-started");
+function enterVoyage() {
+    // The opening cutscene is temporarily omitted. Its place is after this choice.
+    document.body.classList.add('game-started');
     roadNavigationButton.click();
+}
+
+choices.addEventListener('click', event => {
+    const button = event.target.closest('button[data-criterion]');
+    if (button && beginVoyage(button.dataset.criterion)) enterVoyage();
 });
+
+document.addEventListener('journey-restarted', () => {
+    document.body.classList.remove('game-started');
+    queueMicrotask(() => choices.querySelector('button').focus());
+});
+
+// Reloading a journey keeps the original criterion instead of asking again.
+if (getVoyageCriterion()) enterVoyage();

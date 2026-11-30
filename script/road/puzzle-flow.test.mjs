@@ -6,7 +6,7 @@ import {createExplorationMotion,updateExplorationMotion,mapEncounter,exploration
 import {openNodePuzzle,cancelNodePuzzle,completeNodePuzzle,isCelebrating,restorePuzzleView} from './puzzle-flow.js';
 
 function encounter(){
-    const state=freshState();state.topic='진로';state.stage='fork';
+    const state=freshState();state.topic='항해';state.stage='fork';
     for(const lane of [1,0,1,2,1]){state.fork.progress=1;state.fork.lane=lane;choose(state);}
     state.stage='map';advanceMap(state,1,100);
     const motion=createExplorationMotion(state);motion.cameraX-=17;motion.catDistance-=3;

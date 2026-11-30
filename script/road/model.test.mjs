@@ -1,8 +1,36 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SCENARIOS, TOPICS, CHECKPOINTS } from './content.js';
+import { SCENARIOS, TOPICS, CHECKPOINTS, VOYAGE_CRITERIA } from './content.js';
 import { finishMapTutorial } from './map-battle.js';
-import { freshState, restoreState, useHelp, sendRoadMessage, moveFork, walkFork, choose, solvePuzzle, puzzleMoves, routeMetrics, advanceMap, finishPuzzle, pressPondStone, pressClimbStone } from './model.js';
+import { freshState, restoreState, setVoyageCriterion, useHelp, sendRoadMessage, moveFork, walkFork, choose, solvePuzzle, puzzleMoves, routeMetrics, advanceMap, finishPuzzle, pressPondStone, pressClimbStone } from './model.js';
+
+test('opening criterion survives harbor progress and reloads, but resets for a new journey', () => {
+    for(const criterion of Object.keys(VOYAGE_CRITERIA)){
+        const s=freshState();assert.equal(setVoyageCriterion(s,criterion),true);
+        s.notes=['leaf','moon'];s.harborRoom='cabin';s.player={x:440,y:630};
+        const restored=restoreState(JSON.stringify(s));
+        assert.equal(restored.voyageCriterion,criterion);
+        assert.deepEqual(restored.notes,s.notes);assert.equal(restored.harborRoom,'cabin');
+        restored.stage='contract';
+        assert.equal(restoreState(JSON.stringify(restored)).voyageCriterion,criterion);
+    }
+    const s=freshState();assert.equal(s.voyageCriterion,null);
+    for(const invalid of ['constructor','unknown',null])assert.equal(setVoyageCriterion(s,invalid),false);
+    assert.equal(s.voyageCriterion,null);
+});
+
+test('legacy topics migrate to voyage questions without erasing choice history', () => {
+    const s=freshState();s.stage='fork';s.fork.progress=1;choose(s);
+    s.topic='진로';delete s.voyageCriterion;
+    s.choices[0].topic='진로';s.choices[0].label='예전 선택';
+    const restored=restoreState(JSON.stringify(s));
+    assert.equal(restored.topic,'항해');assert.equal(restored.voyageCriterion,null);
+    assert.deepEqual(restored.choices,s.choices);
+    for(const stage of ['topic','routeMissing','stopped']){
+        const old=freshState();old.stage=stage;old.topic='';
+        assert.equal(restoreState(JSON.stringify(old)).stage,'contract');
+    }
+});
 
 function walkTo(s,lane){
     for(let i=0;i<1800&&s.fork.progress<1;i++){
@@ -12,7 +40,7 @@ function walkTo(s,lane){
 }
 test('walking enters every branch without a selection action and commits only at its end', () => {
     for(const lane of [0,1,2]){
-        const s=freshState();s.topic='진로';s.stage='fork';
+        const s=freshState();s.topic='항해';s.stage='fork';
         walkFork(s,1,0,1/60);
         assert.ok(s.fork.progress>0);
         assert.equal(choose(s),false);assert.equal(s.choices.length,0);
@@ -77,7 +105,7 @@ test('both puzzles have legal solutions; zero distance never permits staying put
     assert.deepEqual(puzzleMoves('climb',7),[6]);
 });
 test('obstacles lock the map, completion preserves location and unlocks only the next segment', () => {
-    const s=freshState();s.topic='진로';s.stage='fork';
+    const s=freshState();s.topic='항해';s.stage='fork';
     for(let i=0;i<5;i++){s.fork.progress=1;choose(s);}s.stage='map';
     for(const checkpoint of CHECKPOINTS){
         assert.equal(advanceMap(s,1,100).id,checkpoint.id);

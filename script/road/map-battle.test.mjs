@@ -5,7 +5,7 @@ import { mapEncounter } from './exploration.js';
 import { finishMapTutorial, roadBattleKind } from './map-battle.js';
 
 function tutorialMap(){
-    const state=freshState();state.topic='진로';state.stage='fork';
+    const state=freshState();state.topic='항해';state.stage='fork';
     for(const lane of [1,0,2,1,0]){state.fork.lane=lane;state.fork.progress=1;choose(state);}
     state.stage='map';state.completed.push('pond');
     assert.equal(advanceMap(state,1,100).id,'tutorial');

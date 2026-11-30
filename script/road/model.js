@@ -1,14 +1,16 @@
+import { restoreHarbor } from './harbor-layout.js';
+import { restoreReef } from './reef.js';
 import { initialJourney, finishJourneyStage, restoreJourney } from './journey.js';
 import { explorationRoute, explorationLimit, mapEncounter } from './exploration.js';
 import { advanceFork } from './fork-physics.js';
-import { COSTS, CHECKPOINTS, SCENARIOS, TOPICS, NOTES } from './content.js';
+import { COSTS, CHECKPOINTS, SCENARIOS, TOPICS, NOTES, VOYAGE_CRITERIA } from './content.js';
 import { puzzleTiles, validPuzzle, startPuzzle, hasUniqueClimbMoves, hasLimitedPondSteps } from './puzzle-generator.js';
 export const STORAGE_KEY = 'gamingCatRoadV2';
-export const STAGES = ['forest', 'routeMissing', 'contract', 'stopped', 'topic', 'fork', 'summary', 'map', 'pond', 'climb', 'battleReady'];
+export const STAGES = ['forest', 'routeMissing', 'contract', 'stopped', 'topic', 'fork', 'summary', 'map', 'reef', 'pond', 'climb', 'battleReady'];
 export function freshState() {
-    return { version: 2, tokenBudgetVersion:2, stage: 'forest', tokens: 30, notes: [], topic: '', interest: '',
+    return { harborVersion:1, harborRoom:'deck', chestOpened:false, version: 2, tokenBudgetVersion:2, stage: 'forest', tokens: 30, notes: [], topic: '항해', interest: '', voyageCriterion:null,
         choices: [], completedPaths: [], inkJourney: initialJourney(), events: [], chat: [], player: { x: 340, y: 483 }, mapDistance: 0,
-        mapPathVersion:1,mapFurthest:0,puzzleBoards:{},
+        mapPathVersion:1,mapFurthest:0,puzzleBoards:{},reef:null,
         completed: [], pondTrail: [], climbTrail: [], puzzle: { pond: 0, climb: 0 }, fork: { startY:270, lane: 1, progress: 0, resistance: 0, seconds: 0, resisted: false } };
 }
 export function restoreState(raw) {
@@ -19,16 +21,20 @@ export function restoreState(raw) {
         if (!Array.isArray(s.events) || !Array.isArray(s.chat) || !Array.isArray(s.completed)) return freshState();
         if (s.notes.some(id => !NOTES.some(note => note.id === id)) || new Set(s.notes).size !== s.notes.length) return freshState();
         if (typeof s.interest !== 'string' || s.interest.length > 40 || typeof s.topic !== 'string') return freshState();
+        // Keep existing progress and historical choices when moving to the voyage questions.
+        if(['', '연애', '진로', '자기실현', '기타'].includes(s.topic)){s.topic='항해';s.interest='';}
+        if(!Object.hasOwn(VOYAGE_CRITERIA,s.voyageCriterion))s.voyageCriterion=null;
+        if(['routeMissing','topic','stopped'].includes(s.stage))s.stage='contract';
         if (s.events.some(e => !e || typeof e.type !== 'string') || s.chat.some(c => !c || !(Object.hasOwn(COSTS,c.command) || (c.command === null && typeof c.message === 'string')) || typeof c.answer !== 'string' || (c.message !== undefined && typeof c.message !== 'string'))) return freshState();
         if (!s.player || !Number.isFinite(s.player.x) || !Number.isFinite(s.player.y) || !Number.isFinite(s.mapDistance)) return freshState();
         if (!s.fork || !Number.isInteger(s.fork.lane) || s.fork.lane < 0 || s.fork.lane > 2 || !['progress', 'resistance', 'seconds'].every(k => Number.isFinite(s.fork[k]) && s.fork[k] >= 0)) return freshState();
         if (!s.puzzle || !['pond', 'climb'].every(k => Number.isInteger(s.puzzle[k]) && s.puzzle[k] >= 0 && s.puzzle[k] < 16)) return freshState();
         if (s.choices.some(c => !c || !Number.isInteger(c.selected) || c.selected < 0 || c.selected > 2 || !Number.isInteger(c.recommended) || c.recommended < 0 || c.recommended > 2 || !Array.isArray(c.options) || c.options.length !== 3 || c.options.some(o => typeof o !== 'string') || typeof c.label !== 'string' || !Number.isFinite(c.seconds))) return freshState();
-        if (['fork', 'summary', 'map', 'pond', 'climb', 'battleReady'].includes(s.stage) && !TOPICS.includes(s.topic)) return freshState();
+        if (['fork', 'summary', 'map', 'reef', 'pond', 'climb', 'battleReady'].includes(s.stage) && !TOPICS.includes(s.topic)) return freshState();
         if (s.stage === 'fork' && s.choices.length >= 5 && !['ARRIVED','ZOOMING','COMPLETE'].includes(s.inkJourney?.phase)) return freshState();
-        if (['summary', 'map', 'pond', 'climb', 'battleReady'].includes(s.stage) && s.choices.length !== 5) return freshState();
+        if (['summary', 'map', 'reef', 'pond', 'climb', 'battleReady'].includes(s.stage) && s.choices.length !== 5) return freshState();
         if (s.completed.some(k => !['pond', 'climb', 'tutorial'].includes(k))) return freshState();
-        if (s.mapDistance < 0 || s.fork.progress > 1 || s.player.x < 0 || s.player.x > 1023 || s.player.y < 0 || s.player.y > 769) return freshState();
+        if (s.mapDistance < 0 || s.fork.progress > 1 || s.player.x < 0 || s.player.x > 1672 || s.player.y < 0 || s.player.y > 1800) return freshState();
         if(s.fork.acceptedLane!=null&&![0,1,2].includes(s.fork.acceptedLane))s.fork.acceptedLane=null;
         for(const key of ['position','catPosition'])if(s.fork[key]&&(!Number.isFinite(s.fork[key].x)||!Number.isFinite(s.fork[key].y)||s.fork[key].x<0||s.fork[key].x>800||s.fork[key].y<0||s.fork[key].y>480))delete s.fork[key];
         if(s.fork.ink!=null&&(!Array.isArray(s.fork.ink)||s.fork.ink.length>1600||s.fork.ink.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)||p[0]<0||p[0]>800||p[1]<0||p[1]>480)))s.fork.ink=[];
@@ -71,10 +77,16 @@ export function restoreState(raw) {
         }
         // Increase legacy allowances once, preserving spending and journey progress.
         if(s.tokenBudgetVersion!==2){s.tokens+=s.tokenBudgetVersion===1?10:20;s.tokenBudgetVersion=2;}
+        restoreHarbor(s);restoreReef(s);
         return s;
     } catch { return freshState(); }
 }
 export function scenario(state) { return SCENARIOS[state.topic]?.[state.choices.length]; }
+export function setVoyageCriterion(state, criterion) {
+    if (!Object.hasOwn(VOYAGE_CRITERIA, criterion)) return false;
+    state.voyageCriterion = criterion;
+    return true;
+}
 export function useHelp(state, command, answer) {
     if (!Object.hasOwn(COSTS,command)) return false;
     state.tokens -= COSTS[command];
@@ -87,7 +99,7 @@ export function sendRoadMessage(state, raw, answerFor) {
     if (!message || message.length > 300) return null;
     const match = /^\/(hint|plan|solve)(?=\s|$)/i.exec(message);
     const command = match?.[1].toLowerCase();
-    if (command && ['forest','fork','map','pond','climb'].includes(state.stage)) {
+    if (command && ['forest','fork','map','reef','pond','climb'].includes(state.stage)) {
         useHelp(state, command, answerFor(command));
         state.chat.at(-1).message = message;
     } else {

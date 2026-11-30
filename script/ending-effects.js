@@ -9,13 +9,13 @@ export function tokenUsageBand(spent){
 export function endingEffectForJourney(journey){
     const spent=Math.max(0,30-(Number.isFinite(journey?.tokens)?journey.tokens:30));
     const band=tokenUsageBand(spent);
-    return {spent,band,kind:band<2?'meteor':band===2?'none':'token',density:band===0?16:band===1?8:0,busy:band===3};
+    return {spent,band,kind:band<2?'meteor':band===2?'none':'token',density:band===0?16:band===1?8:0,busy:band===3,slow:Number.isFinite(journey?.tokens)&&journey.tokens<0};
 }
 
 const TOKEN_PHASES=Object.freeze(Array.from({length:14},(_,i)=>({
     x:.08+(i*37%83)/100,
     delay:i*420,
-    duration:band=>band===3?12000+(i%4)*900:18000+(i%5)*1200,
+    duration:(band,slow=false)=>band===3&&!slow?12000+(i%4)*900:18000+(i%5)*1200,
     size:band=>band===3?7+(i%3):8+(i%2),
 })));
 
@@ -36,7 +36,7 @@ export function drawEndingEffect(ctx,width,height,time,effect,still=false){
     if(effect.kind==='meteor')return;
     const count=effect.busy?TOKEN_PHASES.length:5,ceiling=height*.72;
     for(let i=0;i<count;i++){
-        const particle=TOKEN_PHASES[i],duration=particle.duration(effect.band),cycle=duration+(effect.busy?i%4*130:550);
+        const particle=TOKEN_PHASES[i],duration=particle.duration(effect.band,effect.slow),cycle=duration+(effect.busy?i%4*130:550);
         const age=time-particle.delay*(effect.busy?1:2);
         if(age<0)continue;
         const phase=age%cycle;

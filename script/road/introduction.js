@@ -32,43 +32,20 @@ function stampSound(){
         gain.gain.setValueAtTime(.16,t);gain.gain.exponentialRampToValueAtTime(.001,t+.14);tone.connect(gain);gain.connect(sound.destination);tone.start(t);tone.stop(t+.15);
     }catch{/* Sound is optional when browser audio is unavailable. */}
 }
-export function renderIntroduction(dialog,stage,{advance,choose}){
-    dialog.dataset.intro=stage;
+export function renderIntroduction(dialog,stage,{advance,criterion}){
+    dialog.dataset.intro='contract';
     const paper=node('article','intro-paper');let busy=false;
-    const caption=node('p','intro-caption',stage==='routeMissing'?'백지 지도 개척 안내':stage==='contract'?'여정의 서약서':'세 갈래 여정 선포서');
-    const heading=node('h2','intro-title');heading.id='road-flow-title';
-    const sub=node('p','intro-subtitle'),actions=node('div','intro-actions');
-    const seal=node('div','intro-seal');seal.setAttribute('aria-hidden','true');seal.append(icon('paw'));
+    const heading=node('h2','intro-title','출항 일지');heading.id='road-flow-title';
     const watermark=icon('compass');watermark.classList.add('intro-watermark');
-    paper.append(watermark,icon(stage==='routeMissing'?'ink':stage==='contract'?'compass':'castle'),caption,heading,sub);
-    const transition=(effect,fn)=>{if(busy)return;busy=true;stampSound();paper.classList.add(effect);paper.querySelectorAll('button').forEach(b=>b.disabled=true);setTimeout(()=>{if(paper.isConnected)fn();},360);};
-    const button=(label,cls,fn)=>{const b=node('button',cls,label);b.type='button';b.addEventListener('click',fn);return b;};
-    if(stage==='routeMissing'){
-        heading.append(node('span','','탈출하려면'),node('span','','당신에게 맞는 경로가 필요합니다.'));
-        sub.textContent='이 숲을 지나는 길을 만들어 주세요.';
-        paper.append(cat());actions.append(button('길 만들기 시작 [Enter]','intro-primary',()=>transition('is-inking',()=>advance('contract'))));
-        paper.addEventListener('keydown',e=>{if(['Enter',' '].includes(e.key)&&e.target.tagName!=='BUTTON'){e.preventDefault();actions.querySelector('button').click();}});
-    }else if(stage==='contract'){
-        heading.append(node('span','','나는 내 인생에 주도권을'),node('span','','가지는 것에 동의한다.'));
-        sub.textContent='동의하지 않으면 여정을 진행할 수 없습니다.';sub.classList.add('intro-warning');
-        const feedback=node('div','intro-feedback');feedback.setAttribute('role','status');feedback.hidden=true;
-        feedback.append(cat(),node('p','','준비가 되면 언제든 다시 서명해 줘.'));
-        actions.append(button('서약하고 출발하기 (동의)','intro-primary intro-wax',()=>transition('is-sealing',()=>advance('topic'))),button('아직 망설인다 (동의하지 않음)','intro-secondary',()=>{
-            paper.classList.remove('is-hesitating');void paper.offsetWidth;paper.classList.add('is-hesitating');feedback.hidden=false;
-        }));paper.append(seal,feedback);
-    }else{
-        heading.textContent='당신은 어디로 향하고 싶은가?';sub.textContent='당신의 선택을 바탕으로 탈출 경로를 생성합니다.';
-        const topics=['연애','진로','자기실현'],types=['heart','castle','sun'];
-        const comments=['티니: 마음이 향하는 만남을 찾아볼까?','티니: 너에게 맞는 일의 지도를 그려 보자.','티니: 네 안의 가능성을 함께 찾아보자.'];
-        const cards=node('div','intro-cards'),comment=node('p','intro-comment',comments[0]);comment.setAttribute('aria-live','polite');let selected=0;
-        const select=i=>{selected=i;[...cards.children].forEach((b,n)=>{b.classList.toggle('is-selected',n===i);b.setAttribute('aria-pressed',String(n===i));});comment.textContent=comments[i];};
-        topics.forEach((topic,i)=>{const b=button('','intro-choice intro-choice-'+types[i],()=>{select(i);transition('is-sealing',()=>choose(topic));});
-            b.setAttribute('aria-label',topic);const tab=node('span','intro-card-tab');tab.append(icon(types[i]));b.append(tab,icon(types[i]),node('strong','',topic));
-            b.addEventListener('mouseenter',()=>{if(!busy)select(i);});b.addEventListener('focus',()=>select(i));cards.append(b);
-        });select(0);
-        cards.addEventListener('keydown',e=>{const d={a:-1,ArrowLeft:-1,d:1,ArrowRight:1}[e.key];if(d){e.preventDefault();e.stopPropagation();if(!busy){select((selected+d+3)%3);cards.children[selected].focus();}}});
-        const foot=node('div','intro-topic-footer');foot.append(comment,node('span','','선택하기 [Enter]'));paper.append(cards,foot,seal);
-        const paws=node('div','intro-paws');paws.setAttribute('aria-hidden','true');paws.append(icon('paw'),icon('paw'),icon('paw'));paper.append(paws);
+    const entries=node('dl','intro-voyage-log');
+    for(const [label,value] of [['항해 목표','별섬의 별빛 되살리기'],['항해 기준',criterion]]){
+        const row=node('div','intro-log-entry');row.append(node('dt','',label),node('dd','',value));entries.append(row);
     }
-    paper.append(actions);dialog.append(paper);
+    const seal=node('div','intro-seal');seal.setAttribute('aria-hidden','true');seal.append(icon('paw'));
+    const actions=node('div','intro-actions'),agree=node('button','intro-primary intro-wax','출항 일지에 동의하기');agree.type='button';
+    agree.addEventListener('click',()=>{
+        if(busy)return;busy=true;agree.disabled=true;stampSound();paper.classList.add('is-sealing');
+        setTimeout(()=>{if(paper.isConnected)advance('fork');},360);
+    });
+    actions.append(agree);paper.append(watermark,icon('compass'),heading,entries,seal,actions);dialog.append(paper);
 }
