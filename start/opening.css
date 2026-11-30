@@ -17,6 +17,9 @@ body:has(#harbor-opening[open]) #music-controls { visibility: hidden; pointer-ev
     overflow: hidden;
 }
 #harbor-opening::backdrop { background: #060d1b; }
+#harbor-opening[open] { display:block; }
+#harbor-opening [hidden] { display:none !important; }
+.opening-scene { position:absolute; inset:0; overflow:hidden; }
 #harbor-opening canvas {
     display: block;
     width: 100%;
@@ -27,15 +30,92 @@ body:has(#harbor-opening[open]) #music-controls { visibility: hidden; pointer-ev
 .opening-skip {
     position: absolute;
     right: max(20px, env(safe-area-inset-right));
-    bottom: max(20px, env(safe-area-inset-bottom));
+    top: max(16px, env(safe-area-inset-top));
     min-height: 44px;
     padding: 10px 18px;
-    border: 1px solid #8390a5;
+    border: 1px solid #90ac9866;
     border-radius: 4px;
-    background: #08162cd9;
-    color: #f0eadb;
-    font: inherit;
+    background: #142b39e6;
+    color: #e7edda;
+    font: 16px var(--game-font-body, monospace);
     cursor: pointer;
 }
 .opening-skip:hover { background: #24354e; }
 .opening-skip:focus-visible { outline: 2px solid #efce8a; outline-offset: 4px; }
+
+/* The same parchment frame used by Road's existing RPG dialogue cards. */
+.opening-dialogue {
+    position:absolute;
+    left:50%;
+    transform:translateX(-50%);
+    bottom:max(20px,calc((100dvh - 100vw * 941 / 1672) / 2 + 20px));
+    display:grid;
+    grid-template-columns:80px minmax(0,1fr);
+    column-gap:22px;
+    width:min(1040px,calc(100% - 48px),calc(100dvh * 1672 / 941 - 48px));
+    min-height:190px;
+    max-height:48dvh;
+    overflow:auto;
+    margin:0;
+    padding:16px 24px 8px;
+    border:22px solid transparent;
+    border-image:url('../images/road/Dialogue_UI.png') 80 110 fill / 22px / 0 stretch;
+    background:#e5cda6;
+    background-clip:padding-box;
+    color:#3f3224;
+    font-family:var(--game-font-body,monospace);
+    image-rendering:pixelated;
+}
+.opening-portrait-frame {
+    position:relative;
+    overflow:hidden;
+    grid-row:1 / 3;
+    width:80px;
+    height:80px;
+    align-self:start;
+    padding:6px;
+    background:#c6aa7c;
+    border:3px solid #80613c;
+    box-shadow:inset 2px 2px #e9d3a4, 3px 3px #5e432338;
+    image-rendering:pixelated;
+}
+.opening-portrait { width:100%; height:100%; object-fit:contain; image-rendering:pixelated; }
+/* Frame the existing Tiny sprite around the ears and eyes, excluding the tail. */
+.opening-portrait-frame[data-speaker="티니"] .opening-portrait { position:absolute; width:200%; height:auto; max-width:none; left:-56%; top:-22%; }
+.opening-speaker { margin:0 0 10px; font:400 20px var(--game-font-emphasis,var(--game-font-body)); color:#684825; }
+.opening-line { margin:0; font-size:clamp(17px,2.2vw,22px); line-height:1.7; word-break:keep-all; overflow-wrap:anywhere; }
+.opening-next {
+    grid-column:2;
+    justify-self:end;
+    min-height:44px;
+    margin-top:8px;
+    padding:8px 0 0 14px;
+    border:0;
+    border-radius:0;
+    background:transparent;
+    color:#6c512c;
+    font:14px var(--game-font-body,monospace);
+    cursor:pointer;
+}
+.opening-next span { display:inline-block; margin-left:12px; font-size:14px; }
+.opening-next:hover { color:#382515; }
+.opening-next:focus-visible { outline:2px solid #846137; outline-offset:4px; }
+@media(max-width:580px) {
+    .opening-dialogue { width:calc(100% - 24px); grid-template-columns:48px minmax(0,1fr); column-gap:12px; border-width:14px; border-image-width:14px; padding:12px 8px 4px; min-height:200px; bottom:max(12px,env(safe-area-inset-bottom)); max-height:55dvh; }
+    .opening-portrait-frame { width:48px; height:48px; padding:3px; border-width:2px; }
+    .opening-speaker { font-size:17px; margin-bottom:8px; }
+    .opening-line { font-size:16px; line-height:1.65; }
+    .opening-next { font-size:12px; }
+    .opening-skip { top:10px; right:12px; padding:8px 12px; font-size:14px; }
+}
+@media(orientation:portrait) {
+    #harbor-opening canvas { object-fit:cover; }
+    .opening-dialogue { bottom:max(12px,env(safe-area-inset-bottom)); }
+}
+@media(max-height:500px) and (orientation:landscape) {
+    .opening-dialogue { max-height:50dvh; min-height:0; bottom:max(8px,calc((100dvh - 100vw * 941 / 1672) / 2 + 8px)); padding:6px 16px 0; border-width:14px; border-image-width:14px; grid-template-columns:48px minmax(0,1fr); gap:12px; }
+    .opening-portrait-frame { width:48px; height:48px; padding:3px; }
+    .opening-speaker { font-size:16px; margin-bottom:4px; }
+    .opening-line { font-size:16px; line-height:1.5; }
+    .opening-next { margin-top:0; padding-top:0; }
+}

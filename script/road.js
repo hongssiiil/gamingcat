@@ -1,7 +1,8 @@
 import { HARBOR_SIZE, harborTargets, harborCanWalk, nearbyHarborTarget, restoreHarbor, changeHarborRoom, unlockHarborChest } from './road/harbor-layout.js';
 import { createHarborScene } from './road/harbor-renderer.js';
-import { enterReef, selectReef, inspectReefMark, returnToReef, sailReefChannel, advanceReef, REEF_CHOICES } from './road/reef.js';
-import { reefPanel } from './road/reef-ui.js';
+import { enterReef, selectReef, playReefNote, returnToReef, sailReefChannel, advanceReef, moveReefBoat, reefRecommendation, reefMapPoint, reefReturnCameraX, reefNodeId, reefKind, reefTitle, reefChoiceLabel } from './road/reef.js';
+import { reefPanel,updateReefRhythm } from './road/reef-ui.js';
+import {playSurveyBeep} from './road/reef-rhythm.js';
 import { puzzleHelpAnswer } from './road/puzzle-help.js';
 import { music } from './music.js';
 import { roadMusicTrack } from './music-player.js';
@@ -345,10 +346,10 @@ function drawFork(dt=0){
 }
 function renderMap(summary=false){
     if(summary){state.stage='fork';state=restoreState(JSON.stringify(state));save();render();return;}
-    setHeader(state.stage==='reef'?'암초 해협':'나의 항해도','','');
+    setHeader(state.stage==='reef'?'나의 항해도 : '+reefTitle(state):'나의 항해도','','');
     const viewport=el('div','road-explore-viewport'),sheet=el('section','road-ink-map road-explore-map');
     sheet.setAttribute('aria-label','나의 항해도');
-    sheet.append(el('h2','road-sr-only',state.stage==='reef'?'암초 해협':'나의 항해도'));
+    sheet.append(el('h2','road-sr-only',state.stage==='reef'?'나의 항해도 : '+reefTitle(state):'나의 항해도'));
     const description=el('p','road-sr-only road-explore-description');
     description.setAttribute('aria-live','polite');sheet.append(description);
     const canvas=el('canvas','road-ink-canvas');canvas.setAttribute('aria-hidden','true');sheet.append(canvas);
@@ -381,17 +382,22 @@ function renderMap(summary=false){
 }
 function drawMap(dt=0){
     if(!mapRenderer||!mapMotion)return;
-    updateExplorationMotion(mapMotion,state,dt);
+    updateExplorationMotion(mapMotion,state,dt,reefMapPoint(state,state.mapDistance));
     if(state.stage==='reef'){
         mapRenderer.drawReef(state,mapMotion);
         const sheet=view.querySelector('.road-explore-map');if(!sheet)return;
         sheet.dataset.reefPhase=state.reef.phase;
+        root.dataset.reefPhase=state.reef.phase;
+        sheet.dataset.reefZoom=(state.reef.zoomProgress??1).toFixed(3);
+        sheet.dataset.recommendation=reefRecommendation(state).choice;
         sheet.querySelector('.road-explore-action').hidden=true;
         sheet.querySelectorAll('.road-explore-move').forEach(b=>b.disabled=true);
         if(sheet.querySelector('.road-reef-panel')?.dataset.phase!==state.reef.phase)renderReefPanel();
+        updateReefRhythm(sheet.querySelector('.road-reef-panel'),state);
         return;
     }
-    mapRenderer.drawExploration(state,mapMotion);
+    if(state.stage===reefKind(state)&&state.reef?.phase==='channel')mapRenderer.drawReef(state,mapMotion);
+    else mapRenderer.drawExploration(state,mapMotion);
     const at=mapEncounter(state),sheet=view.querySelector('.road-explore-map');if(!sheet)return;
     const puzzleOpen=isPuzzleOpen(state),celebrating=isCelebrating(mapMotion);
     sheet.dataset.cameraX=mapMotion.cameraX.toFixed(2);sheet.dataset.distance=state.mapDistance.toFixed(2);
@@ -404,28 +410,26 @@ function drawMap(dt=0){
         sheet.dataset.status=status;action.hidden=!at||puzzleOpen||celebrating;action.disabled=action.hidden;action.dataset.encounter=at?.id??'';
         sheet.querySelectorAll('.road-explore-move').forEach(b=>{b.disabled=puzzleOpen||celebrating;});
         if(at&&!puzzleOpen){
-            const label=at.id==='battle'?'늑대와 마주하기 [E]':at.id==='tutorial'?'두더지와 전투 연습 [E]':'장애물 돌파 [E]';
+            const label=at.id==='battle'?'해적과의 전투 [E]':at.id==='tutorial'?'코코넛 해적과 전투 연습 [E]':'장애물 돌파 [E]';
             action.textContent=label;
         }
-        sheet.querySelector('.road-explore-description').textContent=puzzleOpen?'오른쪽 퍼즐 패널에서 장애물을 돌파하는 중입니다. 지도 이동은 잠시 멈춥니다.':celebrating?'돌이 사라지고 잉크 길이 이어졌습니다.':at?'! 여기 장애물이 있다 ! '+at.label+'. A/D 또는 좌우 방향키로 이동 (막힘). E로 '+(at.id==='battle'?'늑대와 마주하기.':at.id==='tutorial'?'두더지와 전투 연습.':'장애물 돌파.'):'A/D 또는 좌우 방향키로 직접 그린 잉크 길을 탐험하세요.';
+        sheet.querySelector('.road-explore-description').textContent=puzzleOpen?'오른쪽 퍼즐 패널에서 장애물을 돌파하는 중입니다. 지도 이동은 잠시 멈춥니다.':celebrating?'돌이 사라지고 잉크 길이 이어졌습니다.':at?(at.id==='battle'||at.id==='tutorial'?'!여기 적을 만났다! ':'! 여기 장애물이 있다 ! ')+at.label+'. A/D 또는 좌우 방향키로 이동 (막힘). E로 '+(at.id==='battle'?'해적과의 전투.':at.id==='tutorial'?'코코넛 해적과 전투 연습.':'장애물 돌파.'):'A/D 또는 좌우 방향키로 직접 그린 잉크 길을 탐험하세요.';
     }
 }
 function renderReefPanel(){
     const sheet=view.querySelector('.road-explore-map');if(!sheet)return;
+    sheet.querySelector('.road-explore-description').textContent=state.reef.phase==='choice'?'WASD 또는 방향키로 배를 움직여 '+['north','channel',...(state.reef.surveySolved?[]:['survey'])].map(choice=>reefChoiceLabel(state,choice)).join(', ')+' 핀에 도착하면 선택됩니다. 티니: '+reefRecommendation(state).text:state.reef.phase==='survey'?'노트가 왼쪽 판정 링에 들어오면 방향키 또는 WASD를 누르세요. ↑ → ↓ → ↑ 순서로 다섯 번 성공하면 물길을 발견합니다.':state.reef.phase==='zoom'?reefTitle(state)+'을 확대하는 중입니다.':'';
     sheet.querySelector('.road-reef-panel')?.remove();
     sheet.append(reefPanel(state,{
-        choose:choice=>{
-            if(!selectReef(state,choice))return;
-            keys.clear();save();
-            if(choice==='channel'){state.stage='map';openPuzzle(1);}
-            else{renderReefPanel();drawMap();}
-        },
-        inspect:index=>{
-            const found=inspectReefMark(state,index);save();renderReefPanel();drawMap();
-            if(!found)announce('물살과 같은 방향의 표식을 찾아보자.');
-        },
         back:()=>{returnToReef(state);save();renderReefPanel();drawMap();},
     }));
+}
+function commitReefChoice(choice){
+    if(!selectReef(state,choice))return;
+    keys.clear();save();
+    announce(reefChoiceLabel(state,choice)+' 항로를 선택했습니다.');
+    if(choice==='channel'&&!state.reef.surveySolved){state.stage='map';openPuzzle(reefNodeId(state));}
+    else{renderReefPanel();drawMap();}
 }
 function openReef(){if(!enterReef(state))return;keys.clear();save();render();}
 function openPuzzle(nodeId){
@@ -441,14 +445,14 @@ function closePuzzlePanel(){
     root.dataset.stage=state.stage;keys.clear();helpStage=state.stage;puzzleMistakes=0;helpSuggested=false;hideHelpNudge();drawMap();save();
 }
 function cancelPuzzle(){
-    const reefPuzzle=state.stage==='pond';
+    const reefPuzzle=state.reef?.phase==='channel'&&state.stage===reefKind(state);
     if(!cancelNodePuzzle(state))return;
     if(reefPuzzle){state.reef??={phase:'choice',choice:null,progress:0,inspected:[],surveySolved:false};returnToReef(state);save();render();return;}
     closePuzzlePanel();view.querySelector('.road-explore-action')?.focus({preventScroll:true});
 }
 function onPuzzleSuccess(nodeId){
     if(!completeNodePuzzle(state,nodeId,mapMotion))return false;
-    if(nodeId===1){sailReefChannel(state);delete mapMotion.clearEffect;keys.clear();save();render();return true;}
+    if(state.reef?.phase==='channel'&&nodeId===reefNodeId(state)){sailReefChannel(state);delete mapMotion.clearEffect;keys.clear();save();render();return true;}
     closePuzzlePanel();view.focus({preventScroll:true});announce('돌이 사라지고 길이 이어졌습니다. 티니와 다시 걸어 보세요.');return true;
 }
 function renderPuzzle({nodeId}){
@@ -458,28 +462,25 @@ function renderPuzzle({nodeId}){
     const map=view.querySelector('.road-explore-map');
     map.querySelector('.road-puzzle-dock')?.remove();map.dataset.puzzleNode=nodeId;
     drawMap();
-    const title=kind==='pond'?'암초 사이 물길':'바위 발판 오르기';
+    const title=kind==='pond'?'연못 징검다리':'바위 발판 오르기';
     setHeader(title,'');
     const popup=el('section','road-puzzle-popup road-puzzle-dock');popup.dataset.nodeId=nodeId;
     popup.setAttribute('role','dialog');popup.setAttribute('aria-modal','false');popup.setAttribute('aria-labelledby','road-puzzle-title');
-    if(kind!=='pond')popup.append(el('p','road-puzzle-kicker','장애물 돌파 · '+String(nodeId).padStart(2,'0')));
+    popup.append(el('p','road-puzzle-kicker','장애물 돌파 · '+String(nodeId).padStart(2,'0')));
     const top=el('header','road-puzzle-titlebar'),heading=el('h2','',title);heading.id='road-puzzle-title';
     const close=button('×',cancelPuzzle);close.setAttribute('aria-label','퍼즐 닫기');top.append(heading,close);popup.append(top);
-    if(kind==='pond')popup.append(el('p','road-reef-puzzle-reply',REEF_CHOICES.channel.reply));
-    const wrap=el('div',`road-puzzle-wrap ${kind}`),board=el('div','road-puzzle-board');board.setAttribute('role','group');board.setAttribute('aria-label',kind==='pond'?'암초 사이 격자 물길':'암벽의 숫자판');
+    const wrap=el('div',`road-puzzle-wrap ${kind}`),board=el('div','road-puzzle-board');board.setAttribute('role','group');board.setAttribute('aria-label',kind==='pond'?'연못의 돌판':'암벽의 숫자판');
     for(let i=0;i<16;i++){const current=state.puzzle[kind]===i,b=button('',()=>selectStone(kind,i),'road-stone');b.dataset.cell=i;b.tabIndex=current?0:-1;b.classList.toggle('is-current',current);
         if(kind==='pond'){
-            const [dir,n]=tiles[i],flow=el('span','road-wave-clue',n?dir+' '+n:'☆');
-            b.append(flow);b.classList.toggle('is-lit',state.pondTrail.includes(i));b.setAttribute('aria-pressed',String(state.pondTrail.includes(i)));
+            const [dir,n]=tiles[i],paws=el('span','road-paw-cluster');paws.dataset.count=n;
+            for(let paw=0;paw<n;paw++){const icon=pixelIcon('paw');icon.style.transform=`rotate(${{'↑':0,'→':90,'↓':180,'←':270}[dir]}deg)`;paws.append(icon);}
+            if(!n)paws.append(pixelIcon('star'));
+            b.append(paws);b.classList.toggle('is-lit',state.pondTrail.includes(i));b.setAttribute('aria-pressed',String(state.pondTrail.includes(i)));
         }else{b.append(el('span','road-stone-code',String(tiles[i]).padStart(2,'0')));b.classList.toggle('is-lit',state.climbTrail.includes(i));b.setAttribute('aria-pressed',String(state.climbTrail.includes(i)));}
-        if(i===0||(kind==='pond'&&i===15))b.append(el('small','',i===0?'시작':'도착'));if(current)b.append(el('span',kind==='pond'?'road-boat-marker':'road-current-marker',kind==='pond'?'':'●'));
+        if(i===0||(kind==='pond'&&i===15))b.append(el('small','',i===0?'시작':'도착'));if(current)b.append(el('span','road-current-marker','●'));
         b.setAttribute('aria-label',`${Math.floor(i/4)+1}행 ${i%4+1}열, ${kind==='pond'?tiles[i].join(' '):String(tiles[i]).padStart(2,'0')}${current?', 현재 위치':''}${kind==='pond'&&i===15?', 도착':''}`);board.append(b);
     }
     board.addEventListener('keydown',e=>{const dirs={ArrowLeft:-1,ArrowRight:1,ArrowUp:-4,ArrowDown:4};if(!(e.key in dirs))return;e.preventDefault();e.stopPropagation();const from=Number(e.target.dataset.cell);if(!Number.isInteger(from))return;board.querySelector(`[data-cell="${clamp(from+dirs[e.key],0,15)}"]`)?.focus();});
-    if(kind==='pond'&&state.pondTrail.length>1){
-        const trail=svgEl('svg',{viewBox:'0 0 400 400',class:'road-water-trail','aria-hidden':'true'});
-        trail.append(svgEl('polyline',{points:state.pondTrail.map(i=>(i%4*100+50)+','+(Math.floor(i/4)*100+50)).join(' '),fill:'none',stroke:'#e0c48a','stroke-width':5,'stroke-linecap':'round','stroke-linejoin':'round'}));board.append(trail);
-    }
     const actions=el('div','road-actions');actions.append(el('span','road-puzzle-progress',`${(kind==='pond'?state.pondTrail:state.climbTrail).length} / 16`),button('다시',()=>{resetPuzzleProgress(state,kind);save();renderPuzzle({nodeId});view.querySelector('[data-cell="0"]')?.focus({preventScroll:true});}));
     wrap.append(board,actions);popup.append(wrap);map.append(popup);
     if(puzzleSolving)wrap.querySelectorAll('button').forEach(button=>{button.disabled=true;});
@@ -529,7 +530,7 @@ function interact(){
         if(!at){announce('잉크 길을 따라 다음 구역으로 이동하세요.');return;}
         if(at.id==='tutorial')$('#show-battle').click();
         else if(at.id==='battle'){changeStage('battleReady');$('#show-battle').click();}
-        else if(at.id==='pond')openReef();else openPuzzle(at.at);
+        else if(['pond','climb'].includes(at.id))openReef();else openPuzzle(at.at);
     }
 }
 function helpAnswer(command){
@@ -550,7 +551,7 @@ function helpAnswer(command){
     if(stage==='pond'||stage==='climb')return puzzleHelpAnswer(state,command);
     if(stage==='fork'){const q=forkScenario();return{hint:'추천의 이유와 내가 중요하게 생각하는 것을 나란히 놓아 보세요.',plan:'WASD 또는 방향키로 원하는 곳으로 걸어가세요. 저는 추천 길로 계속 당겨요. 대각선으로 움직이거나 되돌아가며 방향을 조절할 수 있어요. 랜드마크에 도착하면 선택이 기록돼요.',solve:`저는 ‘${q.options[q.recommended]}’을 추천해요. ${q.reason} 이 상황에 하나의 정답이 있는 것은 아니에요.`}[command];}
     if(stage==='reef')return state.reef.phase==='survey'
-        ?{hint:'파도 흔적과 표식의 방향을 비교해 봐.',plan:'물살과 같은 방향의 표식을 누르면 물길을 확인할 수 있어.',solve:'물살은 오른쪽이야. → 표식을 눌러 봐.'}[command]
+        ?{hint:'흘러오는 방향 노트가 왼쪽 링에 들어오는 순간을 기다려 봐.',plan:'방향키나 WASD를 박자에 맞춰 눌러 봐. 놓쳐도 1초 뒤 처음부터 다시 시작해.',solve:'↑ → ↓ → ↑ 순서야. 다섯 박자를 따라가면 숨겨진 물길이 연결돼.'}[command]
         :'우회하거나, 암초 사이를 통과하거나, 주변부터 살펴볼 수 있어.';
     if(stage==='map')return{hint:'당신이 만든 지도에 다음 장애물이 표시되어 있어요.',plan:'A/D 또는 좌우 방향키로 항로를 따라 배를 움직여 봐. 암초 앞에서는 새 항로를 고를 수 있어.',solve:`다음 구역은 ${nextCheckpoint(state).label}입니다. 항로를 따라가 보세요.`}[command];
     return '도움이 필요한 항구, 갈림길, 지도, 퍼즐에서 다시 불러 주세요.';
@@ -616,12 +617,12 @@ function render(){
     root.classList.toggle('road-forest-scene',forestScene);
     if(!forestPopup&&flowDialog.open)flowDialog.close();
     flowDialog.replaceChildren();
-    view.replaceChildren();view.scrollTop=0;view.className=`road-view road-stage-${forestScene?'forest':state.stage}`;updateResources();$('#road-controls').hidden=!['forest','fork','map'].includes(state.stage);
+    view.replaceChildren();view.scrollTop=0;view.className=`road-view road-stage-${forestScene?'forest':state.stage}`;updateResources();$('#road-controls').hidden=!['forest','fork','map','reef'].includes(state.stage);
     harborRenderer=null;
     if(forestScene)renderHarbor();
     if(forestPopup)intro('contract');
     else if(state.stage==='fork')renderFork();else if(state.stage==='summary')renderMap(true);else if(state.stage==='map'||state.stage==='reef')renderMap();else if(isPuzzleOpen(state))renderPuzzle({nodeId:puzzleNodeId(state.stage)});
-    else if(state.stage==='battleReady'){setHeader('길 위의 낯선 그림자','');renderCard('늑대와 마주침','탈출하는 길에서 늑대와 마주쳤다.','티니가 당신 곁에 멈춰 섭니다.',[['늑대와 마주하기',()=>$('#show-battle').click()],['지도로 돌아가기',()=>changeStage('map')]]);}
+    else if(state.stage==='battleReady'){setHeader('길 위의 낯선 그림자','');renderCard('!여기 적을 만났다!','해적과 마주쳤다.','티니가 당신 곁에 멈춰 섭니다.',[['해적과의 전투',()=>$('#show-battle').click()],['지도로 돌아가기',()=>changeStage('map')]]);}
     if(forestPopup&&active()){
         closeHelp(false);
         if(!flowDialog.open)flowDialog.showModal();
@@ -635,19 +636,32 @@ window.addEventListener('keydown',e=>{
     if(modal.open||flowDialog.open||e.target.matches('input,textarea,select'))return;
 
     if(isPuzzleOpen(state)&&e.key==='Escape'){e.preventDefault();cancelPuzzle();return;}
+    if(state.stage==='reef'&&state.reef?.phase==='survey'){
+        const direction=keyMap[e.key.toLowerCase()];if(!direction)return;
+        e.preventDefault();if(e.repeat)return;
+        if(playReefNote(state,direction)==='hit')playSurveyBeep(music.settings);
+        save();drawMap();return;
+    }
 
     if(state.stage==='fork'&&['Escape',' '].includes(e.key)&&!e.target.closest('button')){
         e.preventDefault();if(!e.repeat)view.querySelector('.road-ink-pause')?.click();return;
     }
     if(state.stage==='fork'&&state.inkJourney.phase!==STAGE_STATE.ACTIVE)return;
-    const key=e.key.toLowerCase();if(key==='e'){e.preventDefault();if(!e.repeat)interact();return;}const dir=keyMap[key];if(!dir||!['forest','fork','map'].includes(state.stage))return;e.preventDefault();
+    const key=e.key.toLowerCase();if(key==='e'){e.preventDefault();if(!e.repeat)interact();return;}const dir=keyMap[key];if(!dir||!['forest','fork','map','reef'].includes(state.stage))return;e.preventDefault();
     keys.add(dir);
 });
 window.addEventListener('keyup',e=>keys.delete(keyMap[e.key.toLowerCase()]));
 for(const b of root.querySelectorAll('[data-move]')){
-    b.addEventListener('pointerdown',e=>{e.preventDefault();if(!active()||modal.open||chatOpen)return;const dir=b.dataset.move;keys.add(dir);b.setPointerCapture(e.pointerId);});
+    const pressDirection=()=>{
+        const dir=b.dataset.move;
+        if(state.stage==='reef'&&state.reef?.phase==='survey'){
+            if(playReefNote(state,dir)==='hit')playSurveyBeep(music.settings);
+            save();drawMap();
+        }else keys.add(dir);
+    };
+    b.addEventListener('pointerdown',e=>{e.preventDefault();if(!active()||modal.open||chatOpen)return;pressDirection();b.setPointerCapture(e.pointerId);});
     for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>keys.delete(b.dataset.move));
-    b.addEventListener('keydown',e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();keys.add(b.dataset.move);}});b.addEventListener('keyup',()=>keys.delete(b.dataset.move));
+    b.addEventListener('keydown',e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();if(!e.repeat)pressDirection();}});b.addEventListener('keyup',()=>keys.delete(b.dataset.move));
 }
 function clearInput(){keys.clear();save();}
 window.addEventListener('blur',clearInput);window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',clearInput);window.addEventListener('resize',()=>{if(hasForestScene())positionForest();});
@@ -695,11 +709,17 @@ function frame(time){
             }else drawFork(0);
         }
         else if(state.stage==='map'){
-            if(!isCelebrating(mapMotion))advanceMap(state,dx,dt);
-            if(mapEncounter(state)?.id==='pond')openReef();else drawMap(dt);
+            if(!isCelebrating(mapMotion))advanceMap(state,dx,dt,mapMotion?.width??800);
+            if(['pond','climb'].includes(mapEncounter(state)?.id))openReef();else drawMap(dt);
         }
         else if(state.stage==='reef'){
-            if(advanceReef(state,dt)){keys.clear();mapMotion=null;save();render();}else drawMap(dt);
+            const previous=state.reef.phase;
+            const choice=moveReefBoat(state,dx,dy,dt,mapMotion?.width??800);
+            if(previous==='zoom'&&state.reef.phase==='choice'){keys.clear();save();}
+            if(choice)commitReefChoice(choice);
+            else if(advanceReef(state,document.hidden&&state.reef.phase==='survey'?0:dt,mapMotion?.width??800)){
+                keys.clear();if(mapMotion)mapMotion.cameraX=reefReturnCameraX(state,mapMotion.width);save();render();
+            }else drawMap(dt);
         }
         else if(isPuzzleOpen(state))drawMap(dt);
         if(saveElapsed>0.5){saveElapsed=0;save();}

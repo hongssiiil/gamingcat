@@ -1,6 +1,7 @@
 import { CHECKPOINTS } from './content.js';
 
 export const ENCOUNTER_DISTANCE=76;
+export const SAILING_SPEED=110;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const routes=new WeakMap();
 // One arc-length table drives both drawing and movement on the recorded ink.
@@ -24,6 +25,22 @@ export function sampleExploration(route,distance){
     while(low<high){const mid=(low+high)>>1;if(points[mid].distance<d)low=mid+1;else high=mid;}
     const b=points[low],a=points[Math.max(0,low-1)],t=(d-a.distance)/(b.distance-a.distance||1);
     return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,distance:d};
+}
+// Consume projected distance, so horizontal, vertical and automatic sailing
+// all travel at the same pace, including an alternate reef route.
+export function advanceRouteDistance(points,distance,pixels,sx,sy){
+    if(!points.length||!pixels)return distance;
+    const direction=Math.sign(pixels);let remaining=Math.abs(pixels),current=distance;
+    let i=direction>0?points.findIndex(p=>p.distance>current+1e-8):points.findLastIndex(p=>p.distance<current-1e-8);
+    while(i>=0&&i<points.length&&remaining>1e-8){
+        const target=points[i],other=points[i-direction]??target;
+        const span=Math.abs(target.distance-other.distance);
+        const rate=span?Math.hypot((target.x-other.x)*sx,(target.y-other.y)*sy)/span:0;
+        const cost=Math.abs(target.distance-current)*rate;
+        if(cost>remaining)return current+direction*remaining/rate;
+        remaining-=cost;current=target.distance;i+=direction;
+    }
+    return current;
 }
 export function explorationLimit(state,route=explorationRoute(state.completedPaths)){
     const next=CHECKPOINTS.find(c=>!state.completed.includes(c.id));
@@ -69,7 +86,7 @@ export function createExplorationMotion(state,width=800){
     return {route,width,cameraX:cameraTarget(route,point,width),distance:state.mapDistance,inkDistance:state.mapFurthest,
         catDistance:Math.max(0,state.mapDistance-34),direction:1,moving:false,time:0,footprints:[],lastStep:state.mapDistance};
 }
-export function updateExplorationMotion(motion,state,dt){
+export function updateExplorationMotion(motion,state,dt,actualPoint=null){
     const frozen=state.stage!=='map'||Boolean(motion.clearEffect);
     if(motion.clearEffect){
         motion.clearEffect.elapsed+=dt;
@@ -85,7 +102,7 @@ export function updateExplorationMotion(motion,state,dt){
     motion.moving=Math.abs(delta)>.001;
     if(motion.moving)motion.direction=Math.sign(delta);
     motion.distance=state.mapDistance;
-    const point=sampleExploration(motion.route,state.mapDistance),rate=1-Math.exp(-6*dt);
+    const point=actualPoint??sampleExploration(motion.route,state.mapDistance),rate=1-Math.exp(-6*dt);
     motion.cameraX+=(cameraTarget(motion.route,point,motion.width)-motion.cameraX)*rate;
     const catTarget=Math.max(0,state.mapDistance-34);
     motion.catDistance+=(catTarget-motion.catDistance)*(1-Math.exp(-12*dt));

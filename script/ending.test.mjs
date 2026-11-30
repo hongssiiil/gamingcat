@@ -2,6 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {endingScenes,SCENE_NAMES,starPositions,endingAnimation,ENDING_DURATION} from './ending-model.js';
 
+test('the second passage records its own choice without overwriting the first puzzle record',()=>{
+    const nodes=endingScenes({completed:['pond','climb'],events:[
+        {type:'reef-complete',nodeId:1,label:'북쪽 우회',choice:'north',recommended:'north',followedRecommendation:true},
+        {type:'reef-complete',nodeId:3,label:'주변 살피기',choice:'survey',recommended:'channel',followedRecommendation:false}
+    ]});
+    assert.equal(nodes[6].summary,'북쪽 우회');assert.equal(nodes[6].accepted,true);
+    assert.equal(nodes[7].summary,'주변 살피기');assert.equal(nodes[7].accepted,false);assert.equal(nodes[7].recommendation,'암벽 통과');
+});
+
 test('reef choices remain factual in the existing constellation node without claiming a bypass solved a puzzle',()=>{
     for(const [choice,label] of [['north','북쪽으로 돌아간다'],['channel','암초 사이를 통과한다'],['survey','주변을 먼저 살핀다']]){
         const nodes=endingScenes({completed:['pond'],events:[{type:'reef-complete',choice,label,planned:'항구를 거치는 북쪽 길'}]});

@@ -14,12 +14,12 @@
     <link rel="stylesheet" href="style/reef.css">
     <link rel="stylesheet" href="style/battle.css?v=38">
     <link rel="stylesheet" href="start/start.css">
+    <link rel="stylesheet" href="start/opening.css">
     <script type="module" src="script/main.js?v=52"></script>
     <script type="module" src="start/start.js"></script>
 </head>
 
 <body>
-    <!-- 항해 기준 선택 뒤에 넣을 컷씬은 추후 연결합니다. -->
     <nav class="screen-navigation" aria-label="화면 선택">
         <button type="button" id="show-road">Road</button>
         <button type="button" id="show-battle">Battle</button>
@@ -27,12 +27,15 @@
 
     <main>
         <section id="Start" class="start-screen screen-active" aria-labelledby="start-title">
+            <canvas class="start-backdrop" width="1672" height="941" aria-hidden="true"></canvas>
+            <header class="start-brand"><h1>Gaming cat</h1><span aria-hidden="true">✦</span></header>
             <div class="start-content">
-                <h1 id="start-title">모험에서 나는 어떤 것을 우선하는가?</h1>
+                <div class="start-avatar" aria-hidden="true"><img src="images/character/cat/cat_front.png" alt=""><span class="start-spark"></span></div>
+                <h2 id="start-title">모험에서 나는 어떤 것을 우선하는가?</h2>
                 <div class="start-choices" role="group" aria-labelledby="start-title">
-                    <button type="button" data-criterion="safety">안전하게</button>
-                    <button type="button" data-criterion="speed">빠르게</button>
-                    <button type="button" data-criterion="discovery">새롭게</button>
+                    <button type="button" data-criterion="safety"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v8h2v3h3v2h6v-2h3v-3h2V6z"/><path class="icon-detail" d="m8 11 3 3 5-6"/></svg><span>안전하게</span><span class="start-choice-arrow" aria-hidden="true">↗</span></button>
+                    <button type="button" data-criterion="speed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2H9v5H6v6h5v9h3v-6h4v-6h-5z"/></svg><span>빠르게</span><span class="start-choice-arrow" aria-hidden="true">↗</span></button>
+                    <button type="button" data-criterion="discovery"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2h4v6h3v2h5v4h-5v2h-3v6h-4v-6H7v-2H2v-4h5V8h3z"/></svg><span>새롭게</span><span class="start-choice-arrow" aria-hidden="true">↗</span></button>
                 </div>
             </div>
         </section>
@@ -165,7 +168,12 @@
             </section>
             <dialog id="battle-loss-dialog" class="battle-loss-dialog" aria-labelledby="battle-loss-text">
                 <p id="battle-loss-text">다시 해보자</p>
-                <button type="button" id="battle-loss-confirm">확인</button>
+                <button type="button" id="battle-loss-retry">다시 도전</button>
+                <button type="button" id="battle-loss-abandon">항해 마치기</button>
+            </dialog>
+            <dialog id="battle-victory-dialog" class="battle-loss-dialog" aria-labelledby="battle-victory-text">
+                <p id="battle-victory-text"></p>
+                <button type="button" id="battle-victory-confirm">확인</button>
             </dialog>
             <div class="menu-section">
                 <img id="menu-background" src="./images/battle/battle_menu.png" alt="">

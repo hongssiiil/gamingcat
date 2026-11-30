@@ -4,31 +4,38 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const source = fs.readFileSync(new URL('./opening.js', import.meta.url), 'utf8')
+    .replace('export function', 'function')
     .replaceAll('import.meta.url', JSON.stringify(import.meta.url));
 
 async function opening({ reduced = false, load = 'success' } = {}) {
     const events = new Map(), frames = new Map(), timers = new Map(), images = [];
     let serial = 0;
-    const state = { closed: 0, removed: 0, focused: false, draws: 0 };
+    const state = { closed: 0, removed: 0, completed: 0, draws: 0 };
     const context = new Proxy({}, { get: (_, key) => {
         if (key === 'createRadialGradient') return () => ({ addColorStop() {} });
         if (key === 'drawImage') return () => state.draws++;
         return () => {};
     }, set: () => true });
-    const button = { addEventListener: (name, fn) => events.set('button:' + name, fn) };
+    const nodes = Object.fromEntries(['.opening-dialogue', '.opening-portrait', '.opening-portrait-frame', '.opening-speaker', '.opening-line', '.opening-skip', '.opening-next'].map(selector => [selector, {
+        hidden: selector === '.opening-dialogue', dataset: {}, textContent: '',
+        focus() {}, addEventListener: (name, fn) => events.set(selector + ':' + name, fn)
+    }]));
     const dialog = {
-        querySelector: selector => selector === 'canvas' ? { getContext: () => context } : button,
+        setAttribute() {},
+        querySelector: selector => selector === 'canvas' ? { getContext: () => context } : nodes[selector],
         addEventListener: (name, fn) => events.set('dialog:' + name, fn),
+        removeEventListener: name => events.delete('dialog:' + name),
         showModal() {}, close() { state.closed++; }, remove() { state.removed++; }
     };
     const document = {
         hidden: false,
-        body: { classList: { remove() {} } },
-        querySelector: selector => selector === '#harbor-opening' ? dialog : { focus() { state.focused = true; } },
+        body: { append() {}, classList: { remove() {} } },
+        createElement: () => dialog,
         addEventListener: (name, fn) => events.set(name, fn),
         removeEventListener: name => events.delete(name)
     };
-    vm.runInNewContext(source, {
+    vm.runInNewContext(source + '\nplayHarborOpening().then(onComplete);', {
+        onComplete: () => state.completed++,
         document, URL, matchMedia: () => ({ matches: reduced }),
         Image: class {
             set src(value) {
@@ -44,24 +51,69 @@ async function opening({ reduced = false, load = 'success' } = {}) {
         clearTimeout: id => timers.delete(id)
     });
     await new Promise(resolve => setImmediate(resolve));
-    return { state, document, events, frames, timers, images,
-        frame(now) { const batch = [...frames.values()]; frames.clear(); batch.forEach(fn => fn(now)); } };
+    return { state, document, events, frames, timers, images, nodes,
+        frame(now) { const batch = [...frames.values()]; frames.clear(); batch.forEach(fn => fn(now)); },
+        key(key, overrides = {}) {
+            const event = { key, type: 'keydown', repeat: false, preventDefault() { this.prevented = true; }, stopPropagation() { this.stopped = true; }, ...overrides };
+            events.get('dialog:' + event.type)?.(event);
+            return event;
+        },
+        next() { events.get('.opening-next:click')(); }
+    };
 }
 
-test('opening finishes into the start form and stops rendering', async () => {
+const expected = [
+    ['티니', '저 별이 별섬의 위치를 알려주고 있어.'],
+    ['티니', '옛날엔 누군가 정해둔 별자리만 따라가면 안전했지만, 그 빛은 이제 사라졌어. 정해진 길은 더 이상 없다는 뜻이야.'],
+    ['플레이어', '정해진 길이 없어도 괜찮아. 내가 직접 별을 이어서 별섬까지 갈 거야.'],
+    ['티니', '네 결정이라면 나도 함께할게. 난 대략적인 방향만 확인할 뿐, 항해하는 건 네 몫이니까.'],
+    ['티니', '출항하기 전에 먼저 배 안을 둘러보자. 네 선택을 도울 단서가 남아 있을지도 몰라.']
+];
+
+test('dialogue waits for input and shows all five exact lines with the correct portrait', async () => {
     const scene = await opening();
-    for (let now = 0; now <= 13500; now += 50) scene.frame(now);
+    for (let now = 0; now <= 30000; now += 50) scene.frame(now);
+    assert.equal(scene.state.closed, 0, 'reading must never time out');
+    for (const [index, [name, text]] of expected.entries()) {
+        assert.equal(scene.nodes['.opening-dialogue'].hidden, false);
+        assert.equal(scene.nodes['.opening-speaker'].textContent, name);
+        assert.equal(scene.nodes['.opening-line'].textContent, text);
+        assert.equal(scene.nodes['.opening-portrait'].alt, name);
+        assert.equal(scene.nodes['.opening-portrait-frame'].dataset.speaker, name);
+        const portrait = scene.nodes['.opening-portrait'].src;
+        assert.ok(portrait.endsWith(name === '티니' ? '/cat/cat_front.png' : '/player/player_status_icon.png'));
+        assert.ok(fs.existsSync(new URL(portrait)));
+        const event = scene.key(index % 2 ? ' ' : 'Enter');
+        assert.ok(event.prevented && event.stopped);
+    }
+    await Promise.resolve();
     assert.equal(scene.state.closed, 1);
     assert.equal(scene.state.removed, 1);
-    assert.equal(scene.state.focused, true);
+    assert.equal(scene.state.completed, 1);
     assert.equal(scene.frames.size, 0);
     assert.equal(scene.events.has('visibilitychange'), false);
+    assert.equal(scene.events.has('dialog:keydown'), false);
     assert.ok(scene.state.draws > 0);
+});
+
+test('holding a key, releasing it, or composing text cannot skip extra lines', async () => {
+    const scene = await opening({ reduced: true });
+    scene.key('Enter', { repeat: true });
+    scene.key(' ', { type: 'keyup' });
+    scene.key('Enter', { isComposing: true });
+    scene.key('Enter', { ctrlKey: true });
+    assert.equal(scene.nodes['.opening-line'].textContent, expected[0][1]);
+    scene.key(' ');
+    assert.equal(scene.nodes['.opening-line'].textContent, expected[1][1]);
+    scene.next();
+    assert.equal(scene.nodes['.opening-speaker'].textContent, '플레이어');
 });
 
 test('skipping while images load cannot restart the opening later', async () => {
     const scene = await opening({ load: 'pending' });
-    scene.events.get('button:click')();
+    scene.key('Enter');
+    assert.equal(scene.state.closed, 0);
+    scene.events.get('.opening-skip:click')();
     scene.images.forEach(image => image.onload());
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(scene.state.closed, 1);
@@ -69,7 +121,7 @@ test('skipping while images load cannot restart the opening later', async () => 
     assert.equal(scene.timers.size, 0);
 });
 
-test('missing and stalled assets release the start screen', async () => {
+test('missing and stalled assets finish without blocking game entry', async () => {
     const failed = await opening({ load: 'error' });
     assert.equal(failed.state.closed, 1);
     const stalled = await opening({ load: 'pending' });
@@ -77,7 +129,7 @@ test('missing and stalled assets release the start screen', async () => {
     assert.equal(stalled.state.closed, 1);
 });
 
-test('hidden tabs pause the sequence without advancing on return', async () => {
+test('hidden tabs pause camera motion and preserve the current dialogue', async () => {
     const scene = await opening();
     scene.frame(0);
     scene.document.hidden = true;
@@ -86,15 +138,19 @@ test('hidden tabs pause the sequence without advancing on return', async () => {
     scene.document.hidden = false;
     scene.events.get('visibilitychange')();
     scene.frame(60000);
+    assert.equal(scene.nodes['.opening-dialogue'].hidden, true);
+    for (let now = 60050; now <= 63500; now += 50) scene.frame(now);
+    assert.equal(scene.nodes['.opening-line'].textContent, expected[0][1]);
     assert.equal(scene.state.closed, 0);
-    for (let now = 60050; now <= 73500; now += 50) scene.frame(now);
-    assert.equal(scene.state.closed, 1);
 });
 
-test('reduced motion completes a shorter still sequence; Escape also exits', async () => {
+test('reduced motion shows static scenes and touch can complete the dialogue; Escape exits', async () => {
     const scene = await opening({ reduced: true });
-    for (let now = 0; now <= 5900; now += 50) scene.frame(now);
-    assert.equal(scene.state.closed, 1);
+    assert.equal(scene.nodes['.opening-line'].textContent, expected[0][1]);
+    assert.equal(scene.frames.size, 0);
+    for (let index = 0; index < 5; index++) scene.next();
+    await Promise.resolve();
+    assert.equal(scene.state.completed, 1);
     const keyboard = await opening();
     let prevented = false;
     keyboard.events.get('dialog:cancel')({ preventDefault() { prevented = true; } });

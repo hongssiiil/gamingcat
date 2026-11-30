@@ -1,5 +1,5 @@
 import { restoreHarbor } from './harbor-layout.js';
-import { restoreReef } from './reef.js';
+import { restoreReef, sailingMapDistance } from './reef.js';
 import { initialJourney, finishJourneyStage, restoreJourney } from './journey.js';
 import { explorationRoute, explorationLimit, mapEncounter } from './exploration.js';
 import { advanceFork } from './fork-physics.js';
@@ -10,7 +10,7 @@ export const STAGES = ['forest', 'routeMissing', 'contract', 'stopped', 'topic',
 export function freshState() {
     return { harborVersion:1, harborRoom:'deck', chestOpened:false, version: 2, tokenBudgetVersion:2, stage: 'forest', tokens: 30, notes: [], topic: '항해', interest: '', voyageCriterion:null,
         choices: [], completedPaths: [], inkJourney: initialJourney(), events: [], chat: [], player: { x: 340, y: 483 }, mapDistance: 0,
-        mapPathVersion:1,mapFurthest:0,puzzleBoards:{},reef:null,
+        mapPathVersion:1,mapFurthest:0,puzzleBoards:{},reef:null,reefRoutes:[],
         completed: [], pondTrail: [], climbTrail: [], puzzle: { pond: 0, climb: 0 }, fork: { startY:270, lane: 1, progress: 0, resistance: 0, seconds: 0, resisted: false } };
 }
 export function restoreState(raw) {
@@ -180,10 +180,10 @@ export function pointOnRoute(choices, distance) {
     return points.at(-1);
 }
 export function nextCheckpoint(state) { return CHECKPOINTS.find(c => !state.completed.includes(c.id)); }
-export function advanceMap(state, direction, dt) {
+export function advanceMap(state, direction, dt, width=800) {
     if(state.stage!=='map')return null;
     const limit=explorationLimit(state).distance;
-    state.mapDistance=Math.max(0,Math.min(limit,state.mapDistance+Math.sign(direction)*Math.max(0,dt)*190));
+    state.mapDistance=Math.max(0,Math.min(limit,sailingMapDistance(state,direction,dt,width)));
     state.mapFurthest=Math.max(state.mapFurthest??0,state.mapDistance);
     return mapEncounter(state);
 }

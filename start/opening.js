@@ -1,22 +1,71 @@
 // The opening uses the approved harbor artwork, without the preview page UI.
+export function playHarborOpening() {
+return new Promise(resolve => {
 const W=1672,H=941;
 const names=["01-sky-sea-base","02-cloud-bank","03-distant-island","04-wooden-pier","06-lantern","07-guiding-star","08-water-glints","10-cat-original","15-pier-approved","16-pier-gray-trim"];
-const dialog=document.querySelector('#harbor-opening');
+const dialog=document.createElement('dialog');
+dialog.id='harbor-opening';
+dialog.setAttribute('aria-label','별섬으로 향하는 여정의 시작');
+dialog.innerHTML=`<div class="opening-scene"><canvas width="1672" height="941" role="img" aria-label="밤바다의 부두에 앉은 소녀와 고양이, 별섬을 가리키는 별"></canvas></div>
+<section class="opening-dialogue" aria-label="컷씬 대화" hidden>
+ <div class="opening-portrait-frame"><img class="opening-portrait" alt=""></div>
+ <div class="opening-dialogue-copy" aria-live="polite" aria-atomic="true"><h2 class="opening-speaker"></h2><p class="opening-line"></p></div>
+ <button type="button" class="opening-next" aria-label="다음 대사" aria-keyshortcuts="Space Enter">Space / Enter <span aria-hidden="true">▼</span></button>
+</section>
+<button type="button" class="opening-skip" autofocus>건너뛰기</button>`;
+document.body.append(dialog);
 const canvas=dialog.querySelector('canvas');
 const ctx=canvas.getContext('2d');
-const skip=dialog.querySelector('button');
+const skip=dialog.querySelector('.opening-skip');
+const dialogue=dialog.querySelector('.opening-dialogue');
+const portrait=dialog.querySelector('.opening-portrait');
+const portraitFrame=dialog.querySelector('.opening-portrait-frame');
+const speaker=dialog.querySelector('.opening-speaker');
+const line=dialog.querySelector('.opening-line');
+const next=dialog.querySelector('.opening-next');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const images={};
-let time=0,last=null,elapsed=0,ready=false,raf=0,finished=false;
+let time=0,last=null,elapsed=0,ready=false,raf=0,finished=false,lineIndex=-1;
 const cameras={start:{x:0,y:-2164.3,s:3.3},pair:{x:-466,y:-895,s:2.1},star:{x:-1392.7,y:-157.4,s:2.3}};
-const duration=reduce?5800:13400;
+let cameraFrom=cameras.start,cameraTo=cameras.pair;
+const lines=[
+ {speaker:'티니', portrait:'cat/cat_front.png', camera:'star', text:'저 별이 별섬의 위치를 알려주고 있어.'},
+ {speaker:'티니', portrait:'cat/cat_front.png', camera:'star', text:'옛날엔 누군가 정해둔 별자리만 따라가면 안전했지만, 그 빛은 이제 사라졌어. 정해진 길은 더 이상 없다는 뜻이야.'},
+ {speaker:'플레이어', portrait:'player/player_status_icon.png', camera:'pair', text:'정해진 길이 없어도 괜찮아. 내가 직접 별을 이어서 별섬까지 갈 거야.'},
+ {speaker:'티니', portrait:'cat/cat_front.png', camera:'pair', text:'네 결정이라면 나도 함께할게. 난 대략적인 방향만 확인할 뿐, 항해하는 건 네 몫이니까.'},
+ {speaker:'티니', portrait:'cat/cat_front.png', camera:'pair', text:'출항하기 전에 먼저 배 안을 둘러보자. 네 선택을 도울 단서가 남아 있을지도 몰라.'}
+];
 function smooth(t){t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
 function mix(a,b,t){const q=smooth(t);return{x:a.x+(b.x-a.x)*q,y:a.y+(b.y-a.y)*q,s:a.s+(b.s-a.s)*q}}
 function cameraAt(){
- if(reduce)return elapsed<3800?cameras.pair:cameras.star;
- if(elapsed<2800)return mix(cameras.start,cameras.pair,elapsed/2800);
- if(elapsed<6600)return cameras.pair;
- return mix(cameras.pair,cameras.star,(elapsed-6600)/4800);
+ return reduce?cameraTo:mix(cameraFrom,cameraTo,elapsed/(lineIndex<0?2800:2200));
+}
+function showLine(index){
+ cameraFrom=cameraAt();
+ const current=lines[index];
+ cameraTo=cameras[current.camera];
+ elapsed=0;
+ lineIndex=index;
+ portrait.src=new URL('../images/character/'+current.portrait,import.meta.url).href;
+ portrait.alt=current.speaker;
+ portraitFrame.dataset.speaker=current.speaker;
+ speaker.textContent=current.speaker;
+ line.textContent=current.text;
+ dialogue.hidden=false;
+ next.focus({preventScroll:true});
+ draw();
+}
+function advance(){
+ if(!ready||finished)return;
+ if(lineIndex===lines.length-1){finish();return;}
+ showLine(lineIndex+1);
+}
+function onKey(event){
+ if(event.key!==' '&&event.key!=='Enter')return;
+ if(event.isComposing||event.altKey||event.ctrlKey||event.metaKey)return;
+ event.preventDefault();
+ event.stopPropagation();
+ if(event.type==='keydown'&&!event.repeat)advance();
 }
 function sprite(name,crop,x,y,w,h,alpha=1){ctx.save();ctx.globalAlpha=alpha;ctx.drawImage(images[name],...crop,x,y,w,h);ctx.restore()}
 function glow(x,y,rx,ry,alpha){ctx.save();ctx.translate(x,y);ctx.scale(1,ry/rx);const g=ctx.createRadialGradient(0,0,1,0,0,rx);g.addColorStop(0,'rgba(255,185,74,'+alpha+')');g.addColorStop(1,'rgba(255,185,74,0)');ctx.fillStyle=g;ctx.fillRect(-rx,-rx,rx*2,rx*2);ctx.restore()}
@@ -72,10 +121,12 @@ function finish(){
  clearTimeout(loadTimeout);
  cancelAnimationFrame(raf);
  document.removeEventListener('visibilitychange',onVisibility);
+ dialog.removeEventListener('keydown',onKey,true);
+ dialog.removeEventListener('keyup',onKey,true);
  document.body.classList.remove('opening-pending');
  dialog.close();
  dialog.remove();
- document.querySelector('#start-form input')?.focus({preventScroll:true});
+ resolve();
 }
 function paint(now){
  raf=0;
@@ -84,16 +135,19 @@ function paint(now){
  last=now;
  elapsed+=dt;
  if(!reduce)time+=dt;
+ if(lineIndex<0&&elapsed>=2800)showLine(0);
  draw();
- if(elapsed>=duration){finish();return;}
- raf=requestAnimationFrame(paint);
+ if(!reduce)raf=requestAnimationFrame(paint);
 }
 function onVisibility(){
  cancelAnimationFrame(raf);
  last=null;
- if(!document.hidden&&ready&&!finished)raf=requestAnimationFrame(paint);
+ if(!document.hidden&&ready&&!finished&&!reduce)raf=requestAnimationFrame(paint);
 }
 skip.addEventListener('click',finish);
+next.addEventListener('click',advance);
+dialog.addEventListener('keydown',onKey,true);
+dialog.addEventListener('keyup',onKey,true);
 dialog.addEventListener('cancel',event=>{event.preventDefault();finish();});
 document.addEventListener('visibilitychange',onVisibility);
 dialog.showModal();
@@ -109,6 +163,8 @@ else Promise.all(names.map(name=>new Promise((resolve,reject)=>{
  clearTimeout(loadTimeout);
  if(finished)return;
  ready=true;
- draw();
- raf=requestAnimationFrame(paint);
+ if(reduce)showLine(0);
+ else {draw();raf=requestAnimationFrame(paint);}
 }).catch(()=>finish());
+});
+}

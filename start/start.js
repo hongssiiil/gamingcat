@@ -1,17 +1,29 @@
 import { beginVoyage, getVoyageCriterion } from '../script/road.js';
+import './backdrop.js';
+import { playHarborOpening } from './opening.js';
 
 const choices = document.querySelector('.start-choices');
 const roadNavigationButton = document.querySelector('#show-road');
+let starting = false;
 
 function enterVoyage() {
-    // The opening cutscene is temporarily omitted. Its place is after this choice.
     document.body.classList.add('game-started');
     roadNavigationButton.click();
+    document.querySelector('#road-view')?.focus({ preventScroll: true });
 }
 
-choices.addEventListener('click', event => {
+choices.addEventListener('click', async event => {
     const button = event.target.closest('button[data-criterion]');
-    if (button && beginVoyage(button.dataset.criterion)) enterVoyage();
+    if (!button || starting) return;
+    starting = true;
+    choices.querySelectorAll('button').forEach(choice => { choice.disabled = true; });
+    try {
+        await playHarborOpening();
+        if (beginVoyage(button.dataset.criterion)) enterVoyage();
+    } finally {
+        starting = false;
+        choices.querySelectorAll('button').forEach(choice => { choice.disabled = false; });
+    }
 });
 
 document.addEventListener('journey-restarted', () => {
