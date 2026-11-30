@@ -2,6 +2,7 @@ import { STAGE_STATE, STAGE_SPAN, overviewCamera } from './journey.js';
 import { forkPoint,FORK_END_Y } from './fork-motion.js';
 import { explorationInk, explorationScale, sampleExploration, mapEncounter } from './exploration.js';
 import { CHECKPOINTS } from './content.js';
+import { reefGeometry, reefMapPoint, sampleReefPath, reefStopFraction } from './reef.js';
 import { BODY_FONT, EMPHASIS_FONT, gameFontsReady } from '../game-fonts.js';
 await gameFontsReady;
 const INK='#29251f';
@@ -68,7 +69,7 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         label.hidden=false;
         if(label.textContent!==String(value))label.textContent=value;
         const family=weight==='bold'&&size>=23?EMPHASIS_FONT:BODY_FONT;
-        const style=`left:${(m.a*x+m.c*y+m.e)/W*100}%;top:${(m.b*x+m.d*y+m.f)/H*100}%;font-size:${size*scale/W*100}cqw;color:${color};opacity:${ctx.globalAlpha};font-family:${family};transform:${align==='center'?'translateX(-50%)':'none'};`;
+        const style=`left:${(m.a*x+m.c*y+m.e)/W*100}%;top:${(m.b*x+m.d*y+m.f)/H*100}%;font-size:${size*scale/W*100}cqw;color:${color};opacity:${ctx.globalAlpha};font-family:${family};transform:${align==='center'?'translateX(-50%)':align==='right'?'translateX(-100%)':'none'};`;
         if(label.dataset.style!==style){label.style.cssText=style;label.dataset.style=style;}
     }
     function wrap(value,width,size,weight='normal'){
@@ -342,6 +343,64 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         }
         text('! 여기 장애물이 있다 !',x+width/2,y+8,15,'#593f29','bold','center');
     }
+    function ship(x,y,time=0,angle=0){
+        ctx.save();ctx.translate(Math.round(x),Math.round(y+Math.sin(time*2.4)*1.2));
+        // The small wooden ship replaces walking footprints on the sea chart.
+        if(Math.cos(angle)<0)ctx.scale(-1,1);
+        line(-28,10,23,10,'#74999a',2);line(-21,14,17,14,'#afc1ad');
+        polygon([[-24,0],[27,0],[18,11],[-15,11]],'#44382b');
+        polygon([[-21,1],[23,1],[16,7],[-13,7]],'#99714a');
+        line(0,-30,0,1,'#4d3e2c',3);
+        polygon([[-3,-29],[-3,-3],[-22,-3]],'#cfb98a');
+        polygon([[4,-26],[22,-3],[4,-3]],'#f0e3bf');
+        ctx.fillStyle='#a44242';ctx.fillRect(2,-30,10,4);ctx.restore();
+    }
+    function reefRocks(x,y,size=1){
+        ctx.save();ctx.translate(x,y);ctx.scale(size,size);
+        for(const [xx,yy,w,h] of [[-27,-16,19,27],[3,-27,23,31],[-2,19,24,25],[28,4,16,22]]){
+            line(xx-4,yy+9,xx+w+3,yy+9,'#7c9b9a',2);
+            polygon([[xx,yy+5],[xx+3,yy-h],[xx+w-7,yy-h-6],[xx+w,yy-2],[xx+w-5,yy+6]],'#4e6060');
+            polygon([[xx+3,yy-h],[xx+w-7,yy-h-6],[xx+w-2,yy-6],[xx+5,yy-9]],'#82908a');
+            line(xx+5,yy-h,xx+w-7,yy-h-3,'#bdc2a8',2);
+        }
+        ctx.restore();
+    }
+    function sailingLine(points,project,progress=1,color='#386b79',width=3){
+        const steps=100;
+        for(let i=1;i<=Math.ceil(steps*progress);i++){
+            const a=sampleReefPath(points,(i-1)/steps),b=sampleReefPath(points,Math.min(progress,i/steps));
+            const pa=project(a),pb=project(b);line(...pa,...pb,color,width);
+        }
+    }
+    function drawReef(state,motion){
+        ctx.clearRect(0,0,W,H);paper();
+        const g=reefGeometry(state);if(!g)return;
+        const all=[...g.north,...g.channel,...g.survey],xs=all.map(p=>p[0]),ys=all.map(p=>p[1]);
+        const minX=Math.min(...xs)-20,maxX=Math.max(...xs)+20,minY=Math.min(...ys)-20,maxY=Math.max(...ys)+20;
+        const project=p=>[80+(p.x-minX)/(maxX-minX)*(W-160),112+(p.y-minY)/(maxY-minY)*186];
+        const reef=state.reef,point=(x,y)=>project({x,y});
+        ctx.save();ctx.beginPath();ctx.rect(30,85,W-60,235);ctx.clip();
+        for(let y=107;y<310;y+=28)for(let x=52;x<W-45;x+=62){
+            const drift=(motion.time*7+y)%14;line(x+drift,y,x+14+drift,y,'#b6bda4');line(x+6+drift,y+3,x+21+drift,y+3,'#c8c8ad');
+        }
+        const planned=g.planned.map(([x,y])=>point(x,y));dottedTrail(planned,.5);
+        const [rx,ry]=point(g.node.x,g.node.y);reefRocks(rx,ry,W<600?.85:1.1);
+        const [ax,ay]=point(...g.anchorage);
+        ctx.fillStyle='#6d5740';ctx.fillRect(ax-15,ay-4,29,8);ctx.fillRect(ax-14,ay-10,4,20);ctx.fillRect(ax+10,ay-10,4,20);
+        text('북쪽 정박지',ax,ay-28,12,'#68543b','normal','center');
+        const path=reef.choice&&g[reef.choice];
+        const progress=reef.progress*reefStopFraction(g,reef.choice);
+        if(path&&reef.surveySolved)sailingLine(path,project,1,'#91aaa5',1);
+        if(path&&(reef.phase==='sailing'||reef.phase==='complete'))sailingLine(path,project,progress);
+        if(reef.surveySolved){
+            const [sx,sy]=point(...g.surveySite);ctx.strokeStyle='#386b79';ctx.lineWidth=2;ctx.strokeRect(sx-6,sy-6,12,12);line(sx-3,sy,sx+3,sy,'#386b79',2);
+        }
+        const pos=path&&reef.phase==='sailing'?sampleReefPath(path,progress):g.entry;
+        const [bx,by]=project(pos);ship(bx,by,motion.time,pos.angle||0);
+        ctx.restore();
+        text('암초 해협',48,43,W<600?23:26,INK,'bold');
+        text('··· 계획    ━ 실제',W-48,51,11,'#68543b','normal','right');
+    }
     function drawExploration(state,motion){
         const route=motion.route,scale=explorationScale(W),at=mapEncounter(state);
         const puzzleOpen=state.stage==='pond'||state.stage==='climb',effect=motion.clearEffect;
@@ -358,19 +417,30 @@ export function createInkMap(canvas,{width=800,height=480}={}){
             if(Math.max(a[0],b[0])<24||Math.min(a[0],b[0])>W-24)continue;
             dottedTrail([a,b],.44,segment.from*scale);
         }
-        // Saved exploration progress keeps the walked footprints after waiting,
-        // backtracking or reloading; no marks are drawn ahead of the player.
+        const reef=state.reef?.phase==='complete'?reefGeometry(state):null;
+        // Keep the planned dotted line, but draw the actual wake around the reef.
         for(let distance=18,step=0;distance<=state.mapFurthest;distance+=18,step++){
+            if(reef&&distance>=reef.from&&distance<=reef.to)continue;
             const [x,y]=project(sampleExploration(route,distance));
             if(x<24||x>W-24)continue;
             const [nx,ny]=project(sampleExploration(route,distance+3));
             const angle=Math.atan2(ny-y,nx-x),side=step%2?1:-1;
             // Shoe prints alternate sides; their toes face along the route toward the player.
-            humanFootprint(Math.round(x-Math.sin(angle)*side*5),Math.round(y+Math.cos(angle)*side*5),angle);
+            line(x-2,y,x+2,y,'#386b79',2);
+        }
+        if(reef){
+            sailingLine(reef[state.reef.choice],project,Math.min(1,Math.max(0,(state.mapFurthest-reef.from)/(reef.to-reef.from))));
+            if(state.reef.surveySolved){const [x,y]=project({x:reef.surveySite[0],y:reef.surveySite[1]});ctx.strokeStyle='#386b79';ctx.lineWidth=2;ctx.strokeRect(x-5,y-5,10,10);}
         }
         ctx.globalAlpha=1;
         for(const node of route.nodes){
             const [x,y]=project(node);if(x< -80||x>W+80)continue;
+            if(node.index===0){
+                reefRocks(x,y,.7);
+                text('암초 해협',x,y+32,11,'#6b5133','normal','center');
+                if(reef&&state.reef.choice==='north'){const [ax,ay]=project({x:reef.anchorage[0],y:reef.anchorage[1]});line(ax-9,ay,ax+9,ay,'#6d5740',4);line(ax-8,ay-5,ax-8,ay+6,'#6d5740',2);text('정박지',ax,ay-22,10,'#6b5133','normal','center');}
+                continue;
+            }
             // Landmarks stay visible; only the road ink follows travel progress.
             ctx.save();ctx.globalAlpha=1;
             const landmark=landmarkBitmap(node);
@@ -399,17 +469,14 @@ export function createInkMap(canvas,{width=800,height=480}={}){
             }
             ctx.globalAlpha=1;
         }
-        const p=sampleExploration(route,state.mapDistance),c=sampleExploration(route,motion.catDistance);
-        const [px,py]=project(p),[cx,cy]=project(c),walk=motion.moving&&Math.floor(motion.time*7)%2;
-        sprite('player'+(walk?'Walk':''),px,py-(walk?1:0),48,motion.direction<0);
-        const alertBob=at?Math.round(Math.sin(motion.time*5)*1.5):0;
-        const jump=effect?Math.round(Math.sin(Math.PI*Math.min(1,effect.elapsed/.5))*13):0;
-        sprite('cat'+(walk?'Walk':''),cx-9,cy+8+alertBob-jump,28,at?false:motion.direction<0);
+        const p=reefMapPoint(state,state.mapDistance)||sampleExploration(route,state.mapDistance);
+        const [px,py]=project(p);ship(px,py,motion.time,motion.direction<0?Math.PI:0);
         if(at&&!puzzleOpen){const node=route.nodes[at.at-1],[x,y]=project(node);dangerBanner(x,Math.max(99,y-145));}
         ctx.restore();
-        text('당신이 그린 숲길',48,43,W<600?23:26,INK,'bold');
+        text('나의 항해도',48,43,W<600?23:26,INK,'bold');
+        if(reef)text('··· 계획    ━ 실제',W-48,51,11,'#68543b','normal','right');
         line(48,410,W-48,410,'#a68a5d');
-        const instruction=puzzleOpen?'장애물을 돌파하는 중':effect?'티니: 길이 이어졌어!':at?'[A][D] 이동 (막힘)':'[A][D] 이동';
+        const instruction=state.stage==='pond'?'':puzzleOpen?'장애물을 돌파하는 중':effect?'티니: 길이 이어졌어!':at?'[A][D] 이동 (막힘)':'[A][D] 이동';
         text(instruction,at||puzzleOpen?W*.29:W*.5,433,W<600?14:13,'#6b5133','bold','center');
     }
     const landmarkCache=new Map();
@@ -477,7 +544,7 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         polygon([[419,33],[592,33],[592,129],[578,145],[419,145]],'#f1e4bb');
         polygon([[578,129],[592,129],[578,145]],'#c1ac7f');
         sprite('catFront',438,60,20);
-        text('티니의 추천 · '+(q.recommended+1),452,43,12,INK,'bold');
+        text('티니의 추천 · '+(q.recommended+1),465,43,12,INK,'bold');
         const memoSize=wrap(q.reason,146,12).length>5?11:12;
         wrap(q.reason,146,memoSize).forEach((s,i)=>text(s,432,67+i*14,memoSize));
         ctx.fillStyle='#513b2c';ctx.fillRect(501,28,4,12);ctx.fillStyle='#a7794c';ctx.fillRect(498,24,10,7);ctx.fillStyle='#d6ac72';ctx.fillRect(499,24,6,2);
@@ -510,5 +577,5 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         text(message,400,phase===STAGE_STATE.COMPLETE?404:441,10,'#6f5031','normal','center');
         if(phase!==STAGE_STATE.COMPLETE)text('WASD / 방향키 이동 · SPACE 잠시 멈춤',400,456,9,'#806340','normal','center');
     }};
-    return {draw:(...args)=>renderFrame(renderer.draw,args),drawExploration:(...args)=>renderFrame(renderer.drawExploration,args)};
+    return {draw:(...args)=>renderFrame(renderer.draw,args),drawExploration:(...args)=>renderFrame(renderer.drawExploration,args),drawReef:(...args)=>renderFrame(drawReef,args)};
 }

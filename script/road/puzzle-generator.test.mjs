@@ -66,7 +66,7 @@ for(const kind of ['pond','climb']){
 test('generation rejects unsupported kinds',()=>assert.throws(()=>generatePuzzle('unknown')));
 
 test('pond saves with too many single prints restart only the unfinished board',()=>{
-    const state=freshState();state.topic='진로';state.stage='fork';
+    const state=freshState();state.topic='항해';state.stage='fork';
     for(let i=0;i<5;i++){state.fork.progress=1;choose(state);}
     state.stage='pond';
     const old={tiles:structuredClone(POND),solution:solvePuzzle('pond')};
@@ -85,7 +85,7 @@ test('pond saves with too many single prints restart only the unfinished board',
 });
 
 test('ambiguous unfinished saves are replaced; cleared boards and the journey stay intact',()=>{
-    const state=freshState();state.topic='진로';state.stage='fork';
+    const state=freshState();state.topic='항해';state.stage='fork';
     for(let i=0;i<5;i++){state.fork.progress=1;choose(state);}
     state.stage='climb';state.completed=['pond'];
     const old={tiles:[...CLIMB],solution:solvePuzzle('climb')};

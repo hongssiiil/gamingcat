@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {freshState,choose,walkFork,restoreState} from './model.js';
 import {forkPoint} from './fork-motion.js';
 import {STAGE_STATE,advanceJourney,overviewCamera} from './journey.js';
-const newState=()=>{const s=freshState();s.topic='진로';s.stage='fork';return s;};
+const newState=()=>{const s=freshState();s.topic='항해';s.stage='fork';return s;};
 const tick=(s,seconds)=>{for(let i=0;i<Math.ceil(seconds*60);i++)advanceJourney(s.inkJourney,1/60,s.completedPaths);};
 function arrive(s,lane){
     s.fork.lane=lane;s.fork.progress=1;

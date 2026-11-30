@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {endingScenes,SCENE_NAMES,starPositions,endingAnimation,ENDING_DURATION} from './ending-model.js';
+
+test('reef choices remain factual in the existing constellation node without claiming a bypass solved a puzzle',()=>{
+    for(const [choice,label] of [['north','북쪽으로 돌아간다'],['channel','암초 사이를 통과한다'],['survey','주변을 먼저 살핀다']]){
+        const nodes=endingScenes({completed:['pond'],events:[{type:'reef-complete',choice,label,planned:'항구를 거치는 북쪽 길'}]});
+        assert.equal(nodes.length,9);assert.equal(nodes[6].scene,'암초 해협');assert.equal(nodes[6].summary,label);
+        assert.equal(nodes[6].detail,'처음 계획: 항구를 거치는 북쪽 길');assert.equal(nodes[6].accepted,null);
+    }
+});
 const fork=(scene,selected,recommended=0)=>({scene,selected,recommended,options:['추천 길','다른 길','아래 길'],label:['추천 길','다른 길','아래 길'][selected],prompt:'저장된 질문'});
 test('always nine ordered scene nodes, with honest empty summaries',()=>{
     const nodes=endingScenes();assert.equal(nodes.length,9);assert.deepEqual(nodes.map(n=>n.scene),SCENE_NAMES);
