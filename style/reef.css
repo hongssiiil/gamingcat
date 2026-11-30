@@ -2,6 +2,7 @@
 #Road[data-stage="reef"] :is(.road-explore-move,.road-explore-action) { display:none; }
 #Road[data-stage="reef"] .road-controls { display:none; }
 #Road .road-reef-panel { position:absolute; z-index:3; left:6%; right:6%; bottom:10%; color:#493723; padding:10px 14px; border:12px solid transparent; border-image:url('../images/road/Dialogue_UI.png') 80 110 fill / 12px / 0 stretch; background:#e5cda6; background-clip:padding-box; image-rendering:pixelated; }
+#Road[data-stage="reef"] .road-status { top:124px; bottom:auto; }
 #Road .road-reef-panel button {
     padding:12px 8px; min-height:44px; border:2px solid #80613f; border-image:none; border-radius:0;
     background:#f0ddb3; color:#493723; box-shadow:3px 3px #80613f55;
@@ -26,6 +27,7 @@
 #Road .road-reef-panel .road-reef-back { position:absolute; right:0; bottom:0; width:40px; padding:0; box-shadow:none; }
 @keyframes reef-ring-miss { 25%,75% { transform:translateX(-4px); } 50% { transform:translateX(4px); } }
 @media(max-width:600px) {
+    #Road[data-stage="reef"] .road-status { top:144px; }
     #Road .road-reef-panel { bottom:10%; padding:5px 8px; border-width:8px; border-image-width:8px; }
     #Road .road-reef-panel[data-phase="survey"] { padding:3px 8px; }
     #Road .road-reef-reply { font-size:12px; gap:7px; }

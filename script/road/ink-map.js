@@ -303,7 +303,7 @@ export function createInkMap(canvas,{width=800,height=480}={}){
             sprite('player',px,py,ph);sprite('cat',cx,py,ch);
         }
         ctx.globalAlpha=reveal;
-        text('다섯 번의 선택, 하나로 이어진 길',400,65,24,INK,'bold','center');
+        text('나의 선택으로 완성한 해도',400,65,24,INK,'bold','center');
         line(278,104,522,104,'#aa8958');ctx.fillStyle='#8b6a40';ctx.fillRect(397,102,5,5);
         for(const path of paths){
             const [x,y]=project([path.end.x,path.end.y]);
@@ -313,7 +313,6 @@ export function createInkMap(canvas,{width=800,height=480}={}){
             while(rows.length>2&&size>9)rows=wrap(path.label,112,--size);
             rows.forEach((row,i)=>text(row,x,350+i*17,size,INK,'normal','center'));
         }
-        text('당신과 티니가 걸어온 길이 한 장의 지도로 남았습니다.',400,397,11,'#6f5031','normal','center');
         ctx.globalAlpha=1;
         // A stamped counter, drawn as square pixels instead of a rounded badge.
         ctx.fillStyle='#80603a';ctx.fillRect(675,29,81,27);ctx.fillStyle='#e0c595';ctx.fillRect(677,31,77,23);
@@ -538,6 +537,17 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         const instruction=state.stage==='pond'?'':puzzleOpen?'장애물을 돌파하는 중':effect?'티니: 길이 이어졌어!':at?'[A][D] 이동 (막힘)':'[A][D] 이동';
         text(instruction,at||puzzleOpen?W*.29:W*.5,433,W<600?14:13,'#6b5133','bold','center');
     }
+    const stampCache=new Map();
+    function stampBitmap(lane){
+        if(!stampCache.has(lane)){
+            const bitmap=ns();bitmap.width=96;bitmap.height=96;
+            const main=ctx;
+            try{ctx=bitmap.getContext('2d');ctx.imageSmoothingEnabled=false;stamp(lane,48,80);}
+            finally{ctx=main;}
+            stampCache.set(lane,bitmap);
+        }
+        return stampCache.get(lane);
+    }
     const landmarkCache=new Map();
     function landmarkBitmap(node){
         const key=node.index+':'+node.lane;
@@ -576,7 +586,10 @@ export function createInkMap(canvas,{width=800,height=480}={}){
             const arriving=phase===STAGE_STATE.ARRIVED&&path.index===j.index;
             const pop=arriving?1+Math.sin(Math.min(1,j.elapsed/.8)*Math.PI)*.14:1;
             const iconScale=pop;
-            ctx.save();ctx.translate(path.end.x,path.end.y-4);ctx.scale(iconScale,iconScale);stamp(path.lane,0,0);ctx.restore();
+            // Fade saved landmarks as they slide beneath the question on the left.
+            const leftFade=Math.max(0,Math.min(1,(240-(path.end.x-j.cameraX))/140));
+            ctx.save();ctx.globalAlpha=1-leftFade*.78;
+            ctx.translate(path.end.x,path.end.y-4);ctx.scale(iconScale,iconScale);ctx.drawImage(stampBitmap(path.lane),-48,-80);ctx.restore();
             if(arriving){ctx.globalAlpha=(1-j.elapsed/.8)*.25;ctx.fillStyle=INK;for(let n=0;n<12;n++)ctx.fillRect(path.end.x-32+(n*13%65),path.end.y-10-(n*17%56),3,3);ctx.globalAlpha=1;}
             const old=path.index<j.index;wrap(path.label,old?100:150,old?10:11).forEach((s,i)=>text(s,path.end.x,path.end.y+19+i*15,old?10:11,'#715232','normal','center'));
         }
@@ -632,7 +645,7 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         }
         ctx.restore();
         text(String(j.index+1).padStart(2,'0')+' / 05',707,29,12,'#795a38','bold','center');
-        const message=phase===STAGE_STATE.COMPLETE?'당신과 티니가 걸어온 길이 한 장의 지도에 남았습니다.':phase===STAGE_STATE.ARRIVED?'선택한 길에 잉크를 새깁니다.':phase===STAGE_STATE.PANNING?'두루마리를 펼치는 중…':phase===STAGE_STATE.NEXT_FORK?'다음 갈림길이 나타납니다.':phase===STAGE_STATE.ZOOMING?'걸어온 다섯 길을 펼쳐 봅니다.':paused?'잠시 멈춤 · SPACE로 계속':'티니는 추천 길로 이끌어요. 원하는 곳으로 직접 걸어가세요.';
+        const message=phase===STAGE_STATE.ARRIVED?'선택한 길에 잉크를 새깁니다.':phase===STAGE_STATE.PANNING?'두루마리를 펼치는 중…':phase===STAGE_STATE.NEXT_FORK?'다음 갈림길이 나타납니다.':phase===STAGE_STATE.ZOOMING?'걸어온 다섯 길을 펼쳐 봅니다.':paused?'잠시 멈춤 · SPACE로 계속':'티니는 추천 길로 이끌어요. 원하는 곳으로 직접 걸어가세요.';
         text(message,400,phase===STAGE_STATE.COMPLETE?404:441,10,'#6f5031','normal','center');
         if(phase!==STAGE_STATE.COMPLETE)text('WASD / 방향키 이동 · SPACE 잠시 멈춤',400,456,9,'#806340','normal','center');
     }};

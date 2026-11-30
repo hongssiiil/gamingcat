@@ -14,6 +14,23 @@ export function pixelIcon(name, label = '') {
     svg.setAttribute('shape-rendering','crispEdges');
     svg.setAttribute('class','road-pixel-icon');
     if(label){svg.setAttribute('role','img');svg.setAttribute('aria-label',label);}else svg.setAttribute('aria-hidden','true');
+    if(name==='chart'){
+        svg.setAttribute('viewBox','0 0 24 24');
+        for(const [fill,d] of [
+            ['#33251b','M5 3h13v2h2v14h-2v2H5v-2H3V5h2z'],
+            ['#a67d45','M5 5h13v14H5z'],['#ead19a','M7 5h9v14H7z'],
+            ['#fff0c4','M7 5h3v14H7zM5 4h12v2H5z'],
+            ['#c6a66b','M14 6h2v12h-2zM5 18h12v2H5z'],
+            ['#715131','M4 6h2v11H4zM17 6h2v11h-2zM5 17h12v1H5z'],
+            ['#913f37','M6 10h11v3H6zM10 13h2v4h-2zM12 13h2v3h-2z'],
+            ['#d08b61','M6 10h11v1H6z'],['#e3ba62','M10 10h4v4h-4z'],
+            ['#78502e','M11 11h2v2h-2z'],['#fff0c4','M19 2h1v1h1v1h-1v1h-1V4h-1V3h1z']
+        ]){
+            const path=document.createElementNS(svg.namespaceURI,'path');
+            path.setAttribute('fill',fill);path.setAttribute('d',d);svg.append(path);
+        }
+        return svg;
+    }
     for(const [y,row] of (glyphs[name] || glyphs.star).entries()) for(const [x,pixel] of [...row].entries()) if(pixel==='1') {
         const r=document.createElementNS(svg.namespaceURI,'rect');
         r.setAttribute('x',x);r.setAttribute('y',y+2);r.setAttribute('width',1);r.setAttribute('height',1);r.setAttribute('fill',colors[name]||colors.star);svg.append(r);

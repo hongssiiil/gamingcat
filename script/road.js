@@ -90,6 +90,11 @@ modal.addEventListener('close', () => {
 });
 flowDialog.addEventListener('cancel', event => event.preventDefault());
 $('#road-modal-close').addEventListener('click', closeModal);
+modal.addEventListener('keydown',event=>{
+    if(modal.dataset.layout!=='chest-open'||![' ','Enter'].includes(event.key)||event.isComposing)return;
+    event.preventDefault();event.stopPropagation();
+    if(!event.repeat)body.querySelector('.road-chest-continue')?.click();
+});
 function setHeader(title, instruction, progress = '') {
     $('#road-title').textContent = title; $('#road-instructions').textContent = instruction; $('#road-progress').textContent = progress;
 }
@@ -256,8 +261,14 @@ function interactForest(target) {
     updateForestPrompt();
 }
 function showOpenedChest(){
-    const b=openModal('보물상자가 열렸어!');modal.dataset.layout='chest-open';
-    b.append(paragraph('상자 안에서 아직 항로가 그려지지 않은 해도를 찾았다.'),button('해도 펼치기',()=>{closeModal();changeStage('contract');}));
+    const b=openModal('보물상자가 열렸다!');modal.dataset.layout='chest-open';
+    const item=el('figure','road-chest-item'),slot=el('div','road-chest-slot');
+    const icon=pixelIcon('chart','돌돌 말린 빈 해도');
+    slot.append(icon);item.append(slot);
+    const next=button('해도 펼치기 [Space]',()=>{closeModal();changeStage('contract');},'road-chest-continue');
+    next.setAttribute('aria-keyshortcuts','Space Enter');
+    b.append(item,paragraph('상자 안에서 아직 항로가 그려지지 않은 빈 해도를 발견했다.'),next);
+    next.focus({preventScroll:true});
 }
 function showPassword() {
     const b=openModal('보물상자의 자물쇠');
@@ -315,7 +326,7 @@ function syncForkControls(){
     const j=state.inkJourney,q=forkScenario(),sheet=view.querySelector('.road-ink-map');if(!sheet)return;
     sheet.dataset.stageState=j.phase;
     sheet.dataset.cameraX=j.cameraX.toFixed(2);sheet.dataset.zoom=j.zoom.toFixed(3);
-    sheet.querySelector('h2').textContent=j.phase===STAGE_STATE.COMPLETE?'다섯 번의 선택, 하나로 이어진 길':q.prompt;
+    sheet.querySelector('h2').textContent=j.phase===STAGE_STATE.COMPLETE?'나의 선택으로 완성한 해도':q.prompt;
     sheet.querySelector('.road-ink-description').textContent=j.phase===STAGE_STATE.COMPLETE?'완성된 선택 기록: '+state.choices.map((c,i)=>(i+1)+'. '+c.label).join(', '):'WASD 또는 방향키로 자유롭게 걸어 랜드마크에 도착하세요. 티니의 추천: '+q.options[q.recommended]+'. '+q.reason;
     sheet.querySelector('.road-ink-pause').hidden=j.phase===STAGE_STATE.COMPLETE;
     sheet.querySelector('.road-ink-finish').hidden=j.phase!==STAGE_STATE.COMPLETE;
@@ -332,7 +343,7 @@ function renderFork(){
     const canvas=el('canvas','road-ink-canvas');canvas.setAttribute('aria-hidden','true');
     const pause=button('Ⅱ 잠시 멈춤',()=>{forkPaused=!forkPaused;pause.textContent=forkPaused?'▶ 계속 걷기':'Ⅱ 잠시 멈춤';pause.setAttribute('aria-pressed',String(forkPaused));},'road-ink-pause');
     pause.setAttribute('aria-pressed','false');
-    const finish=button('완성한 길 위에서 출발하기 →',()=>changeStage('map'),'road-ink-finish');finish.hidden=true;
+    const finish=button('항해 시작하기',()=>changeStage('map'),'road-ink-finish');finish.hidden=true;
     sheet.append(canvas,title,desc,pause,finish);
     viewport.append(sheet);view.append(viewport);inkMap=createInkMap(canvas);syncForkControls();drawFork();
 }
@@ -634,6 +645,9 @@ window.addEventListener('keydown',e=>{
     if(!active())return;
     if(chatOpen){if(e.key==='Escape'&&!e.isComposing){e.preventDefault();closeHelp();}return;}
     if(modal.open||flowDialog.open||e.target.matches('input,textarea,select'))return;
+    if(e.code==='Space'&&!e.repeat&&!e.target.closest('button,[contenteditable="true"]')){
+        e.preventDefault();showHelp();return;
+    }
 
     if(isPuzzleOpen(state)&&e.key==='Escape'){e.preventDefault();cancelPuzzle();return;}
     if(state.stage==='reef'&&state.reef?.phase==='survey'){
@@ -702,7 +716,6 @@ function frame(time){
                         }
                         syncForkControls();save();
                         if(j.phase===STAGE_STATE.ACTIVE)announce('다음 갈림길입니다. 방향키로 원하는 길을 걸으세요.');
-                        if(j.phase===STAGE_STATE.COMPLETE)announce('다섯 번의 선택으로 완성한 전체 지도입니다.');
                     }
                     drawFork(0);
                 }else drawFork(0);
