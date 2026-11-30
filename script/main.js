@@ -19,7 +19,7 @@ document.querySelector("#show-battle").addEventListener("click", () => {
     enterBattle(getRoadBattleKind());
 });
 
-document.querySelector("#show-ending").addEventListener("click", () => {
+document.querySelector("#show-ending")?.addEventListener("click", () => {
     exitRoad();
     exitBattle();
     ending.show(getEndingJourney());

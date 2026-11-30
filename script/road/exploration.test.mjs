@@ -4,7 +4,7 @@ import {freshState,choose,advanceMap,restoreState,routeMetrics} from './model.js
 import {explorationRoute,sampleExploration,explorationLimit,mapEncounter,explorationInk,inkVisibility,createExplorationMotion,updateExplorationMotion,cameraTarget,explorationScale} from './exploration.js';
 
 function completedMap(){
-    const s=freshState();s.topic='진로';s.stage='fork';
+    const s=freshState();s.topic='항해';s.stage='fork';
     for(const lane of [1,0,1,2,1]){s.fork.lane=lane;s.fork.progress=1;choose(s);}
     s.stage='map';return s;
 }
