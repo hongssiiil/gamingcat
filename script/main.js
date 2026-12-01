@@ -1,6 +1,6 @@
 import { enterBattle, exitBattle, resetBattleForJourney } from "./battle.js?v=68";
 import { enterRoad, exitRoad, getEndingJourney, restartJourney, getRoadBattleKind } from "./road.js";
-import { createEnding } from './ending.js';
+import { createEnding } from './ending.js?v=5';
 import { music, initMusicControls } from './music.js';
 document.addEventListener('journey-restarted',resetBattleForJourney);
 const ending=createEnding({onRestart(){restartJourney();}});
