@@ -48,7 +48,11 @@ let forkTransition = 0;
 let forkMotion, inkMap, forkIntroElapsed=0, forkPaused=false;
 let mapRenderer,mapMotion,mapResizeObserver;
 let state;
-try { state = restoreState(sessionStorage.getItem(STORAGE_KEY)); } catch { state = freshState(); }
+try {
+    sessionStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem('gamingCatBattleTutorialSeen');
+} catch { /* Continue with a fresh in-memory journey. */ }
+state = freshState();
 restoreHarbor(state);
 export const journeyChoiceHistory = [];
 const keys = new Set();
