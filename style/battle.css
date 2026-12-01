@@ -33,8 +33,9 @@ body {
 .battle-token-resources {
     position: fixed;
     z-index: 3;
-    top: calc(var(--battle-offset-y, 0px) + var(--battle-scale, 1) * 28px);
-    right: calc(var(--battle-offset-x, 0px) + var(--battle-scale, 1) * 28px);
+    top: calc(var(--battle-offset-y, 0px) + var(--battle-scale, 1) * 590px);
+    left: calc(var(--battle-offset-x, 0px) + var(--battle-scale, 1) * 132.5px);
+    transform: translateX(-50%);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -51,8 +52,7 @@ body {
     image-rendering: pixelated;
 }
 
-.battle-token-count,
-.battle-token-debt {
+.battle-token-count {
     border: calc(var(--battle-scale, 1) * 8px) solid transparent;
     border-image: url("../images/road/pixel-frame.svg") 8 fill / calc(var(--battle-scale, 1) * 8px) / 0 stretch;
     background: #202b22;
@@ -65,26 +65,15 @@ body {
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    min-height: calc(var(--battle-scale, 1) * 72px);
-    padding: calc(var(--battle-scale, 1) * 16px) calc(var(--battle-scale, 1) * 20px);
-    font-size: calc(var(--battle-scale, 1) * 26px);
+    min-height: calc(var(--battle-scale, 1) * 40px);
+    padding: calc(var(--battle-scale, 1) * 8px) calc(var(--battle-scale, 1) * 12px);
+    font-size: calc(var(--battle-scale, 1) * 17px);
     line-height: 1;
-}
-
-.battle-token-debt {
-    display: inline-block;
-    padding: calc(var(--battle-scale, 1) * 12px) calc(var(--battle-scale, 1) * 14px);
-    color: #f4ae9d;
-    font-size: calc(var(--battle-scale, 1) * 13px);
 }
 
 .battle-token-count::before {
     color: #ddba68;
     content: "◆ ";
-}
-
-.battle-token-debt[hidden] {
-    display: none !important;
 }
 
 .battle-token-loss {
@@ -474,6 +463,21 @@ body {
 .menu-actions button+button {
     transform: none;
     background: #344632;
+}
+
+#choose-action-button {
+    border: calc(var(--battle-scale, 1) * 4px) solid #792d25;
+    border-image: none;
+    background: #cf4039;
+    color: #fff0d9;
+}
+
+#choose-action-button:hover:not(:disabled) {
+    background: #e04d43;
+}
+
+#choose-action-button:disabled {
+    opacity: 1;
 }
 
 .menu-actions button:disabled {

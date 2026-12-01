@@ -16,7 +16,7 @@ import {
     MOLE_INITIAL_HEALTH,
     resetBattleState,
 } from "./state.js?v=38";
-import { consumeBattleToken, renderBattleTokens, showBattleTokenLoss } from "./token.js?v=38";
+import { consumeBattleToken, renderBattleTokens, showBattleTokenLoss } from "./token.js?v=39";
 import { getBattleEncounterKind } from "./encounter.js?v=3";
 
 export function createBattleFlow({ state, tokenState, ui, navigation, renderer, tutorial, scheduler, music={play(){},stop(){}} }) {
@@ -216,7 +216,7 @@ export function createBattleFlow({ state, tokenState, ui, navigation, renderer, 
 
     function finishPlayerAction() {
         if (state.enemy.health <= 0) {
-            finishBattle(`${getEnemyName()}를 물리쳤다!`);
+            finishBattle(`${getEnemyName()}을 물리쳤다!`);
             return;
         }
         state.enemy.defending = false;
@@ -341,7 +341,7 @@ export function createBattleFlow({ state, tokenState, ui, navigation, renderer, 
 
     function startEnemyTurn() {
         if (state.enemy.health <= 0) {
-            finishBattle(`${getEnemyName()}를 물리쳤다!`);
+            finishBattle(`${getEnemyName()}을 물리쳤다!`);
             return;
         }
         if (state.player.health <= 0) {

@@ -73,8 +73,6 @@ function announce(text) {
 function changeStage(stage) { state.stage = stage; keys.clear(); save(); render(); if (!flowDialog.open) (view.querySelector('.road-puzzle-popup [tabindex="0"]') || view).focus({ preventScroll: true }); }
 function updateResources() {
     $('#road-token').textContent = `토큰 ${state.tokens}`;
-    $('#road-debt').hidden = state.tokens >= 0;
-    $('#road-debt').textContent = `AI DEBT ${Math.max(0, -state.tokens)}`;
 }
 function openModal(title) {
     closeHelp(false);

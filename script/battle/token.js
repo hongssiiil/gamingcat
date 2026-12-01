@@ -34,15 +34,11 @@ export function renderBattleTokens(tokens, root = document.querySelector("#Battl
         resources.setAttribute("aria-live", "polite");
         const count = document.createElement("span");
         count.className = "battle-token-count";
-        const debt = document.createElement("span");
-        debt.className = "battle-token-debt";
-        debt.hidden = true;
-        resources.append(count, debt);
+        resources.append(count);
         root.append(resources);
     }
 
     const count = resources.querySelector(".battle-token-count");
-    const debt = resources.querySelector(".battle-token-debt");
     let loss = resources.querySelector(".battle-token-loss");
     if (!loss) {
         loss = document.createElement("span");
@@ -53,8 +49,6 @@ export function renderBattleTokens(tokens, root = document.querySelector("#Battl
     loss.classList.remove("is-visible");
     loss.textContent = "";
     count.textContent = `토큰 ${tokens}`;
-    debt.hidden = tokens >= 0;
-    debt.textContent = `AI DEBT ${Math.max(0, -tokens)}`;
 
     return resources;
 }

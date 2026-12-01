@@ -16,7 +16,6 @@
 #Road .road-header h1 { margin:6px 0 0; font-size:clamp(17px,2vw,25px); letter-spacing:.02em; }
 #Road .road-eyebrow { font-size:10px; letter-spacing:.17em; color:var(--accent); line-height:1.7; }
 #Road .road-resources { display:flex; align-items:center; gap:18px; white-space:nowrap; font-size:12px; }
-#Road #road-debt { color:#f4ae9d; }
 #Road #road-restart { font-size:11px; padding:5px 8px; }
 #Road .road-view { position:relative; height:calc(100dvh - 210px); overflow:auto; outline:none; padding:28px 36px; }
 #Road .road-footer { position:absolute; bottom:82px; left:32px; right:32px; display:flex; justify-content:space-between; gap:16px; color:var(--muted); font-size:12px; }
@@ -197,8 +196,7 @@
 }
 #Road.road-forest-scene .road-header>div:first-child { display:none; }
 #Road.road-forest-scene .road-resources { gap:12px; pointer-events:auto; }
-#Road.road-forest-scene #road-token,
-#Road.road-forest-scene #road-debt {
+#Road.road-forest-scene #road-token {
     padding:12px 14px;
     color:#f4e3b1;
     text-shadow:2px 2px #161d16;
@@ -275,7 +273,7 @@ body:has(#Road.screen-active) .screen-navigation button:focus-visible { outline:
     body:has(#Road.screen-active) .screen-navigation button { font-size:10px; padding:4px 6px; }
     #Road.road-forest-scene .road-header { top:12px; right:12px; }
     #Road.road-forest-scene .road-resources { gap:6px; max-width:190px; }
-    #Road.road-forest-scene #road-token,#Road.road-forest-scene #road-debt { font-size:11px; padding:4px 7px; }
+    #Road.road-forest-scene #road-token { font-size:11px; padding:4px 7px; }
     #Road.road-forest-scene #road-restart { font-size:10px; padding:4px; }
     #Road.road-forest-scene .road-footer { bottom:154px; font-size:10px; }
     #Road.road-forest-scene .road-help { left:12px; bottom:19px; gap:3px; }
