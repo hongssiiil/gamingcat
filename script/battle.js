@@ -12,10 +12,10 @@ import {
     isBattleTutorialActive,
     startBattleTutorial,
     stopBattleTutorial,
-} from "./battle/tutorial.js?v=11";
+} from "./battle/tutorial.js?v=12";
 import { setBattleBackground, setBattleEnemy, startBattleRenderer } from "./battle/renderer.js?v=51";
 import * as ui from "./battle/ui.js?v=45";
-import { createBattleFlow } from "./battle/flow.js?v=28";
+import { createBattleFlow } from "./battle/flow.js?v=29";
 import { createBattleController } from "./battle/controller.js?v=4";
 
 const state = createBattleState();
