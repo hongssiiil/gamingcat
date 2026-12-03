@@ -63,14 +63,20 @@ async function opening({ reduced = false, load = 'success' } = {}) {
 }
 
 const expected = [
-    ['티니', '저 별이 별섬의 위치를 알려주고 있어.'],
-    ['티니', '옛날엔 누군가 정해둔 별자리만 따라가면 안전했지만, 그 빛은 이제 사라졌어. 정해진 길은 더 이상 없다는 뜻이야.'],
-    ['플레이어', '정해진 길이 없어도 괜찮아. 내가 직접 별을 이어서 별섬까지 갈 거야.'],
-    ['티니', '네 결정이라면 나도 함께할게. 난 대략적인 방향만 확인할 뿐, 항해하는 건 네 몫이니까.'],
-    ['티니', '출항하기 전에 먼저 배 안을 둘러보자. 네 선택을 도울 단서가 남아 있을지도 몰라.']
+    ['플레이어', '아버지는 항해를 마치면, 자기가 고른 길이 별자리가 된다고 했어.'],
+    ['티니', '내가 함께한 항해에서도 그랬어. 같은 역경 앞에서 한 사람은 돌아섰고, 다른 사람은 맞서 나아갔지.'],
+    ['플레이어', '어느 쪽이 맞았어?'],
+    ['티니', '사람마다 소중히 여기는 게 달라. 그래서 같은 상황에서도 고른 길이 달랐고, 그 선택들이 모여 각자의 별자리가 됐어.'],
+    ['플레이어', '내가 무엇을 소중히 여기는지도 별자리에 남겠네.'],
+    ['티니', '응. 나는 지난 항해의 기록과 지금 바다를 살펴 길을 권할게. 어떤 길을 택할지는 네가 정해.'],
+    ['플레이어', '좋아. 이번 항해는 내 선택으로 만들어가자.'],
+    ['티니', '그래. 네 항해니까.'],
+    ['플레이어', '나침반이 없어.'],
+    ['티니', '나침반은 배의 보물상자에 있을거야. 상자가 잠겨 있으니, 주변 쪽지에서 암호를 찾아보자.'],
+    ['플레이어', '좋아. 쪽지를 찾아 나침반을 꺼내자.']
 ];
 
-test('dialogue waits for input and shows all five exact lines with the correct portrait', async () => {
+test('dialogue waits for input and shows all eleven exact lines with the correct portrait', async () => {
     const scene = await opening();
     for (let now = 0; now <= 30000; now += 50) scene.frame(now);
     assert.equal(scene.state.closed, 0, 'reading must never time out');
@@ -129,18 +135,23 @@ test('missing and stalled assets finish without blocking game entry', async () =
     assert.equal(stalled.state.closed, 1);
 });
 
-test('hidden tabs pause camera motion and preserve the current dialogue', async () => {
+test('background is drawn once and dialogue appears immediately without animation', async () => {
     const scene = await opening();
-    scene.frame(0);
-    scene.document.hidden = true;
-    scene.events.get('visibilitychange')();
-    assert.equal(scene.frames.size, 0);
-    scene.document.hidden = false;
-    scene.events.get('visibilitychange')();
-    scene.frame(60000);
-    assert.equal(scene.nodes['.opening-dialogue'].hidden, true);
-    for (let now = 60050; now <= 63500; now += 50) scene.frame(now);
+    assert.equal(scene.nodes['.opening-dialogue'].hidden, false);
     assert.equal(scene.nodes['.opening-line'].textContent, expected[0][1]);
+    const draws = scene.state.draws;
+    assert.ok(draws > 0);
+    assert.equal(scene.frames.size, 0);
+    scene.document.hidden = true;
+    scene.events.get('visibilitychange')?.();
+    scene.document.hidden = false;
+    scene.events.get('visibilitychange')?.();
+    scene.frame(60000);
+    assert.equal(scene.nodes['.opening-line'].textContent, expected[0][1]);
+    scene.next();
+    assert.equal(scene.nodes['.opening-line'].textContent, expected[1][1]);
+    assert.equal(scene.state.draws, draws, 'changing dialogue must not redraw or move the background');
+    assert.equal(scene.frames.size, 0);
     assert.equal(scene.state.closed, 0);
 });
 
@@ -148,7 +159,7 @@ test('reduced motion shows static scenes and touch can complete the dialogue; Es
     const scene = await opening({ reduced: true });
     assert.equal(scene.nodes['.opening-line'].textContent, expected[0][1]);
     assert.equal(scene.frames.size, 0);
-    for (let index = 0; index < 5; index++) scene.next();
+    for (let index = 0; index < expected.length; index++) scene.next();
     await Promise.resolve();
     assert.equal(scene.state.completed, 1);
     const keyboard = await opening();

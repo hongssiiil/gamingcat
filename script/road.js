@@ -1,5 +1,7 @@
-import { HARBOR_SIZE, harborTargets, harborCanWalk, nearbyHarborTarget, canUseHarborTarget, restoreHarbor, changeHarborRoom, unlockHarborChest } from './road/harbor-layout.js';
+import { HARBOR_SIZE, harborNotes, isHarborContainer, harborTargets, harborCanWalk, nearbyHarborTarget, canUseHarborTarget, restoreHarbor, changeHarborRoom, unlockHarborChest } from './road/harbor-layout.js';
 import { createHarborScene } from './road/harbor-renderer.js';
+import { createHarborTutorial } from './road/harbor-tutorial.js';
+import { harborPath, harborApproach, createHarborFollower, followHarborPlayer } from './road/harbor-motion.js';
 import { enterReef, selectReef, playReefNote, returnToReef, sailReefChannel, advanceReef, moveReefBoat, reefRecommendation, reefMapPoint, reefReturnCameraX, reefNodeId, reefKind, reefTitle, reefChoiceLabel, objectParticle } from './road/reef.js';
 import { reefPanel,updateReefRhythm } from './road/reef-ui.js';
 import {playSurveyBeep,syncSurveyBeat} from './road/reef-rhythm.js';
@@ -16,7 +18,7 @@ import { pixelIcon } from './road/pixel-icons.js';
 import { createForestOcclusion } from './road/occlusion.js';
 import { FOREST_SIGN, discoverNote } from './road/forest.js';
 import { createForkMotion, updateForkMotion, forkPoint } from './road/fork-motion.js';
-import { STORAGE_KEY, freshState, restoreState, setVoyageCriterion, scenario, sendRoadMessage, choose, walkFork, puzzleMoves, solvePuzzle, nextCheckpoint, advanceMap, pressPondStone, pressClimbStone } from './road/model.js';
+import { STORAGE_KEY, freshState, restoreState, setVoyageCriterion, scenario, useHelp, choose, walkFork, puzzleMoves, solvePuzzle, nextCheckpoint, advanceMap, pressPondStone, pressClimbStone } from './road/model.js';
 import { explorationRoute, createExplorationMotion, updateExplorationMotion, mapEncounter } from './road/exploration.js';
 import { NODE_PUZZLES, puzzleNodeId, isPuzzleOpen, isCelebrating, openNodePuzzle, cancelNodePuzzle, completeNodePuzzle, restorePuzzleView } from './road/puzzle-flow.js';
 
@@ -27,7 +29,7 @@ const root = $('#Road'), view = $('#road-view'), modal = $('#road-modal'), body 
 const flowDialog = $('#road-flow-dialog');
 const forestPopupStages = new Set(['routeMissing', 'contract', 'stopped', 'topic']);
 const hasForestScene = () => ['forest','fork','summary','map','reef','pond','climb'].includes(state.stage) || forestPopupStages.has(state.stage);
-const chatPanel = $('#road-chat-panel'), chatLog = $('#road-chat-log'), chatInput = $('#road-chat-input');
+const chatPanel = $('#road-chat-panel'), chatLog = $('#road-chat-log');
 let chatOpen = false;
 let puzzleSolving=false;
 let helpStage, puzzleMistakes = 0, helpSuggested = false;
@@ -81,6 +83,12 @@ function openModal(title) {
     if (!modal.open) modal.showModal(); updateForestPrompt(); return body;
 }
 function closeModal() { modal.close(); }
+function showHarborNote(note){
+    harborRoute=[];
+    const noteBody=openModal('쪽지');modal.dataset.layout='note';
+    const icon=pixelIcon(note.id,note.name);icon.classList.add('road-note-record-icon');
+    noteBody.append(icon,paragraph(note.text));
+}
 modal.addEventListener('close', () => {
     keys.clear(); updateForestPrompt();
     if (!active()) return;
@@ -106,7 +114,8 @@ function actor(kind, className = '') {
 function animateActor(image, kind, dx, dy) {
     if (!image) return;
     const moving = Math.hypot(dx, dy) > 0;
-    const direction = moving ? (Math.abs(dx) > Math.abs(dy) ? 'side' : dy < 0 ? 'back' : 'front') : lastFacing;
+    const direction = moving ? (Math.abs(dx) > Math.abs(dy) ? 'side' : dy < 0 ? 'back' : 'front') : image.dataset.facing || 'front';
+    if(moving)image.dataset.facing=direction;
     if (moving && kind === 'player') lastFacing = direction;
     const frame = Math.floor(animationTime / 0.175) % 4;
     let name = `${kind}_${direction}.png`;
@@ -114,7 +123,7 @@ function animateActor(image, kind, dx, dy) {
     if (kind === 'cat' && moving && frame % 2) name = direction === 'side' ? 'cat-side-squash-more.png' : direction === 'back' ? 'cat-back-squash-more.png' : 'cat-front-squash-more.png';
     const path = `./images/character/${kind}/${name}`;
     if (image.getAttribute('src') !== path) image.src = path;
-    image.style.setProperty('--flip', dx < 0 && direction === 'side' ? -1 : 1);
+    if(moving)image.style.setProperty('--flip', dx < 0 && direction === 'side' ? -1 : 1);
 }
 const showForestCollisionDebug = new URLSearchParams(location.search).get('collisionDebug')==='1';
 let forestOcclusion;
@@ -141,8 +150,28 @@ function renderForestCollisionDebug(){
     return svg;
 }
 let harborRenderer;
+let harborRoute=[],harborFollower,harborFollowerRoom,harborToastTimer,harborCameraFocus,tutorialWalkStart,tutorialInspectClicked=false;
+const harborTutorial=createHarborTutorial({root,
+    focusCamera(target){harborCameraFocus=target?harborTargets(state.harborRoom).find(item=>item.id===target):null;positionHarbor();},
+    onStep(phase){keys.clear();harborRoute=[];tutorialWalkStart=null;if(phase==='inspect')tutorialInspectClicked=false;if(phase==='help'){clearTimeout(harborToastTimer);view.querySelector('.harbor-toast')?.remove();}if(phase!=='chat')closeHelp(false);},
+    onStop(){keys.clear();harborRoute=[];tutorialWalkStart=null;closeHelp(false);view.inert=false;$('#road-controls').inert=false;},
+    onComplete(){state.harborTutorialDone=true;keys.clear();save();view.focus({preventScroll:true});}
+});
+function harborToast(message,position='center'){
+    clearTimeout(harborToastTimer);
+    view.querySelector('.harbor-toast')?.remove();
+    const toast=el('div','harbor-toast',message);toast.dataset.position=position;toast.setAttribute('role','status');
+    view.append(toast);harborToastTimer=setTimeout(()=>toast.remove(),2200);
+}
 function renderHarbor(){
-    setHeader(state.harborRoom==='cabin'?'선실':'밤의 항구','WASD / 방향키 이동 · E 조사');
+    const hiddenNotes=harborNotes(state);save();
+    state.emptyHarborCrates??=[];
+    harborRoute=[];
+    if(!harborFollower||harborFollowerRoom!==state.harborRoom||(!state.tinySearch&&Math.hypot(harborFollower.x-state.player.x,harborFollower.y-state.player.y)>300)){
+        harborFollower=createHarborFollower(state.player);harborFollowerRoom=state.harborRoom;
+        if(state.tinySearch&&state.tinySearch.room===state.harborRoom)Object.assign(harborFollower,{x:state.tinySearch.x,y:state.tinySearch.y});
+    }
+    setHeader(state.harborRoom==='cabin'?'선실':'밤의 항구','바닥 클릭 / WASD / 방향키 이동 · E 조사');
     const viewport=el('div','road-forest-viewport harbor-viewport'),world=el('div','harbor-world');
     const [width,height]=HARBOR_SIZE[state.harborRoom];
     world.style.width=width+'px';world.style.height=height+'px';
@@ -153,28 +182,63 @@ function renderHarbor(){
         view.append(button('그림 다시 불러오기',render,'harbor-retry'));
     });
     for(const target of harborTargets(state.harborRoom)){
-        const hotspot=button('',()=>interactForest(target),'harbor-target');
+        const foundNote=hiddenNotes.find(note=>note.crateId===target.id&&state.notes.includes(note.id));
+        const knownEmpty=state.emptyHarborCrates.includes(target.id);
+        const hotspot=button('',()=>{
+            if(!active()||state.stage!=='forest'||modal.open||flowDialog.open||chatOpen)return;
+            if(harborTutorial.phase==='inspect'&&target.id==='barrel-0'&&!tutorialInspectClicked){
+                const approach=harborApproach(state.player,target,state.harborRoom);
+                if(!approach)return;
+                tutorialInspectClicked=true;
+                harborRoute=harborPath(state.player,approach,state.harborRoom);
+                harborToast('가까이 도착하면 한 번 더 클릭해 봐!','bottom');return;
+            }
+            if(foundNote){showHarborNote(foundNote);return;}
+            if(harborTutorial.phase==='inspect'&&harborRoute.length){harborToast('가까이 도착하면 한 번 더 클릭해 봐!','bottom');return;}
+            if(knownEmpty&&harborTutorial.phase!=='inspect'){harborRoute=[];keys.clear();harborToast('아무것도 없다.');return;}
+            if(canUseHarborTarget(state,target)){harborRoute=[];interactForest(target);return;}
+            harborToast('더 가까이 가자.','bottom');
+            keys.clear();
+            const approach=harborApproach(state.player,target,state.harborRoom);
+            harborRoute=approach?harborPath(state.player,approach,state.harborRoom):[];
+            view.focus({preventScroll:true});
+        },'harbor-target');
         hotspot.style.left=target.x+'px';hotspot.style.top=target.y+'px';
         if(target.interactionBox){const [x,y,w,h]=target.interactionBox;Object.assign(hotspot.style,{left:(x+w/2)+'px',top:(y+h/2)+'px',width:w+'px',height:h+'px'});}
         hotspot.dataset.target=target.id;hotspot.setAttribute('aria-label',target.site+' 조사');
-        if(target.paper&&state.notes.includes(target.id)){
+        if(isHarborContainer(target)||target.id==='chest')hotspot.classList.add('is-searchable');
+        if(knownEmpty){
+            hotspot.classList.add('is-empty');
+            hotspot.setAttribute('aria-label',target.site+' · 비었음');
+        }
+        if(foundNote){
             // A found note sits in plain view with its symbol; click it to reread.
-            const [x,y,w,h]=target.paper;
-            Object.assign(hotspot.style,{left:(x+w/2)+'px',top:(y+h/2)+'px',width:w+'px',height:h+'px'});
-            hotspot.classList.add('is-found');hotspot.setAttribute('aria-label',target.name+' 쪽지 다시 읽기');
-            const symbol=pixelIcon(target.id);symbol.classList.add('harbor-note-symbol');
-            Object.assign(symbol.style,{left:(x+w/2)+'px',top:(y+h/2)+'px',zIndex:String(target.foundDepth+1)});
+            const [x,y,w,h]=foundNote.paper;
+            hotspot.classList.add('is-found');hotspot.setAttribute('aria-label',foundNote.name+' 쪽지 다시 읽기');
+            const symbol=pixelIcon(foundNote.id);symbol.classList.add('harbor-note-symbol');
+            Object.assign(symbol.style,{left:(x+w/2)+'px',top:(y+h/2)+'px',zIndex:String(foundNote.foundDepth+1)});
             world.append(symbol);
         }
         world.append(hotspot);
     }
-    const player=actor('player','harbor-player');world.append(player);
+    const player=actor('player','harbor-player');world.append(player,actor('cat','harbor-cat'));
+    const catButton=button('',()=>{if(active()&&!modal.open&&!flowDialog.open)showHelp();},'harbor-cat-button');
+    catButton.setAttribute('aria-label','티니와 대화하기');catButton.setAttribute('aria-controls','road-chat-panel');world.append(catButton);
+    world.addEventListener('click',event=>{
+        if(!active()||state.stage!=='forest'||modal.open||flowDialog.open||chatOpen||event.target.closest('button'))return;
+        const rect=world.getBoundingClientRect();
+        const destination={x:(event.clientX-rect.left)*width/rect.width,y:(event.clientY-rect.top)*height/rect.height};
+        harborRoute=harborPath(state.player,destination,state.harborRoom);
+        if(harborTutorial.phase==='move'&&harborRoute.length)tutorialWalkStart={...state.player};
+        view.focus({preventScroll:true});
+    });
     const prompt=button('',interact,'road-interaction-prompt');prompt.id='road-forest-prompt';prompt.hidden=true;
-    prompt.append(el('kbd','','E'),el('span','road-prompt-caption','조사'));world.append(prompt);
-    if(state.notes.length){
+    prompt.append(el('span','road-prompt-caption','조사'));world.append(prompt);
+    {
         const notebook=button('',showNotebook,'road-notebook harbor-notebook');
         notebook.id='harbor-notebook';
-        notebook.setAttribute('aria-label','모은 쪽지 '+state.notes.length+'/4 · 다시 읽기');
+        notebook.classList.toggle('is-complete',state.notes.length===NOTES.length);
+        notebook.setAttribute('aria-label','모은 쪽지 '+state.notes.length+'/4'+(state.notes.length===NOTES.length?' · 모두 모았어요':'')+' · 다시 읽기');
         const paper=el('img');paper.src='./images/harbor/deck/10-clue-paper.png';paper.alt='';
         const count=el('span','harbor-note-count',state.notes.length+'/4');
         notebook.append(paper,count);view.append(notebook);
@@ -191,8 +255,9 @@ function positionHarbor(dx=0,dy=0){
         :deckScale)*1.2;
     // Crop the narrow water gutter outside the dock's left edge.
     const leftEdge=state.harborRoom==='deck'?-24*scale:0;
-    const tx=w*scale<=viewport.clientWidth?(viewport.clientWidth-w*scale)/2:clamp(viewport.clientWidth/2-state.player.x*scale,viewport.clientWidth-w*scale,leftEdge);
-    const ty=h*scale<=viewport.clientHeight?(viewport.clientHeight-h*scale)/2:clamp(viewport.clientHeight/2-state.player.y*scale,viewport.clientHeight-h*scale,0);
+    const camera=harborCameraFocus??state.player;
+    const tx=w*scale<=viewport.clientWidth?(viewport.clientWidth-w*scale)/2:clamp(viewport.clientWidth/2-camera.x*scale,viewport.clientWidth-w*scale,leftEdge);
+    const ty=h*scale<=viewport.clientHeight?(viewport.clientHeight-h*scale)/2:clamp(viewport.clientHeight/2-camera.y*scale,viewport.clientHeight-h*scale,0);
     world.style.transform='translate('+tx+'px,'+ty+'px) scale('+scale+')';
     world.style.setProperty('--harbor-ui-scale',Math.max(1,1/scale));
     const player=world.querySelector('.harbor-player');
@@ -200,6 +265,13 @@ function positionHarbor(dx=0,dy=0){
     const characterScale=deckScale*1.2/scale*(state.harborRoom==='cabin'?1.15:1);
     player.style.width=(80*characterScale)+'px';player.style.height=(106*characterScale)+'px';
     player.style.left=state.player.x+'px';player.style.top=state.player.y+'px';player.style.zIndex=Math.round(state.player.y);
+    const cat=world.querySelector('.harbor-cat');
+    if(cat&&harborFollower){
+        Object.assign(cat.style,{width:60*characterScale+'px',height:66*characterScale+'px',left:harborFollower.x+'px',top:harborFollower.y+'px',zIndex:String(Math.round(harborFollower.y))});
+        const catButton=world.querySelector('.harbor-cat-button');
+        if(catButton)Object.assign(catButton.style,{width:60*characterScale+'px',height:66*characterScale+'px',left:harborFollower.x+'px',top:harborFollower.y+'px',zIndex:String(Math.round(harborFollower.y)+1)});
+        animateActor(cat,'cat',harborFollower.dx,harborFollower.dy);
+    }
     animateActor(player,'player',dx,dy);harborRenderer?.update(animationTime);updateForestPrompt();
 }
 function renderForest() {
@@ -248,19 +320,30 @@ function updateForestPrompt(){
     const prompt=$('#road-forest-prompt');if(!prompt)return;
     const target=state.stage==='forest'&&!modal.open&&!chatOpen?nearbyHarborTarget(state.player,state.harborRoom):null;
     prompt.hidden=!target;
-    view.querySelectorAll('.harbor-target').forEach(b=>{b.tabIndex=target?.id===b.dataset.target||b.classList.contains('is-found')?0:-1;});
+    view.querySelectorAll('.harbor-target').forEach(b=>{b.tabIndex=target?.id===b.dataset.target||b.classList.contains('is-found')||b.classList.contains('is-empty')?0:-1;});
     if(!target)return;
     prompt.style.left=`${target.x}px`;prompt.style.top=`${target.interactionBox?target.interactionBox[1]-12:target.y-38}px`;
-    const discovered=state.notes.includes(target.id);
+    const discovered=harborNotes(state).some(note=>note.crateId===target.id&&state.notes.includes(note.id));
     const label=target.id==='chest'?(state.chestOpened?'열린 보물상자':'자물쇠 확인'):target.id==='cabin-entry'?'선실로 내려가기':target.id==='cabin-exit'?'갑판으로 올라가기':discovered?'쪽지 다시 읽기':'조사';
     prompt.querySelector('.road-prompt-caption').textContent=label;
-    prompt.setAttribute('aria-label','E · '+label);
+    prompt.setAttribute('aria-label',label);
 }
-function showNotebook() { const b=openModal('주운 쪽지'); for(const note of NOTES.filter(n=>state.notes.includes(n.id))) {const icon=pixelIcon(note.id,note.name);icon.classList.add('road-note-record-icon');b.append(icon,paragraph(note.text));} }
+function showNotebook() { if(state.notesInferred&&state.notes.length===4){showInferredNotes();return;}const b=openModal('주운 쪽지'); if(!state.notes.length)b.append(paragraph('아직 모은 쪽지가 없어. 부두와 배의 상자, 나무통을 조사해 보자!'));for(const note of NOTES.filter(n=>state.notes.includes(n.id))) {const icon=pixelIcon(note.id,note.name);icon.classList.add('road-note-record-icon');b.append(icon,paragraph(note.text));} }
 function interactForest(target) {
     if (!active()||modal.open||chatOpen)return;
-    if (!canUseHarborTarget(state,target)) { announce('조금 더 가까이 다가가 보자.'); return; }
-    if(target.id==='cabin-entry'||target.id==='cabin-exit'){changeHarborRoom(state);keys.clear();save();render();view.focus({preventScroll:true});return;}
+    if (!canUseHarborTarget(state,target)) { harborToast('더 가까이 가자.','bottom'); return; }
+    if(isHarborContainer(target)){
+        harborRoute=[];
+        const note=harborNotes(state).find(item=>item.crateId===target.id);
+        if(!note){
+            state.emptyHarborCrates??=[];
+            if(!state.emptyHarborCrates.includes(target.id)){state.emptyHarborCrates.push(target.id);save();render();}
+            harborToast('아무것도 없다.');harborTutorial.notify('inspected');return;
+        }
+        if(discoverNote(state,note)){save();render();}
+        showHarborNote(note);return;
+    }
+    if(target.id==='cabin-entry'||target.id==='cabin-exit'){if(state.tinySearch){harborToast('티니가 돌아올 때까지 기다려 줘.');return;}changeHarborRoom(state);keys.clear();save();render();view.focus({preventScroll:true});return;}
     if(target.id==='chest'){if(state.chestOpened)showOpenedChest();else showPassword();return;}
     const discovered=discoverNote(state,target);
     if (discovered) { save(); render(); }
@@ -544,7 +627,7 @@ function selectStone(kind,index,automatic=false){
 }
 function interact(){
     if(!active()||modal.open||chatOpen)return;
-    if(state.stage==='forest'){const target=nearbyHarborTarget(state.player,state.harborRoom);if(target)interactForest(target);else announce('상자와 책장 틈, 갑판의 보물상자에 가까이 다가가 보자.');}
+    if(state.stage==='forest'){const target=nearbyHarborTarget(state.player,state.harborRoom);if(target)interactForest(target);else announce('부두와 배 위의 상자를 클릭해서 조사해 보자.');}
     else if(state.stage==='map'){
         const at=mapEncounter(state);
         if(!at){announce('잉크 길을 따라 다음 구역으로 이동하세요.');return;}
@@ -558,15 +641,15 @@ function helpAnswer(command){
     if(stage==='forest'){
         if(command==='hint'){
             const hints=[
-                '상자 틈에 종이 끝이 보여! 더 힌트가 필요하면 /hint를 쳐 줘',
-                '보물상자에 새겨진 단어들 순서가 중요해! 더 힌트가 필요하면 /hint를 쳐 줘',
-                '쪽지에서 주도성과 관련있는 단어들을 조합해보자! 더 힌트가 필요하면 /hint를 쳐 줘',
-                '부두 상자 틈에 2개, 갑판 상자 틈에 1개, 선실 책장 틈에 1개 있어! 돛대 뒤 계단으로 내려가 봐.',
+                '쪽지는 상자와 나무통 안에 숨겨져 있어. 가까이 가서 조사해 봐!',
+                '보물상자에 새겨진 단어들 순서가 중요해!',
+                '쪽지에서 실제로 선택한 길을 나타내는 숫자를 찾아보자!',
+                '부두 상자에 2개, 배 위 상자와 나무통에 1개씩 숨겨져 있어! 가까이 가서 조사해 봐.',
             ];
             const previousHints=state.chat.filter(item=>item.command==='hint'&&item.stage==='forest').length;
             return hints[Math.min(previousHints,hints.length-1)];
         }
-        return {plan:'부두와 갑판의 상자 틈, 선실 책장에 가까이 가서 E로 조사해 봐. 네 쪽지에서 실제로 선택한 숫자를 보물상자의 상징 순서로 놓으면 돼',solve:'잎은 3, 달은 1, 비는 4, 별은 2야. 보물상자의 암호는 3142야.'}[command];
+        return {plan:'부두와 배 위의 상자를 클릭해 가까이 간 뒤, 다시 클릭해서 조사해 봐. 발견한 쪽지는 바로 모을 수 있어. 네 쪽지에서 실제로 선택한 숫자를 보물상자의 상징 순서로 놓으면 돼',solve:'잎은 3, 달은 1, 비는 4, 별은 2야. 보물상자의 암호는 3142야.'}[command];
     }
     if(stage==='pond'||stage==='climb')return puzzleHelpAnswer(state,command);
     if(stage==='fork'){const q=forkScenario();return{hint:'추천의 이유와 내가 중요하게 생각하는 것을 나란히 놓아 보세요.',plan:'WASD 또는 방향키로 원하는 곳으로 걸어가세요. 저는 추천 길로 계속 당겨요. 대각선으로 움직이거나 되돌아가며 방향을 조절할 수 있어요. 랜드마크에 도착하면 선택이 기록돼요.',solve:`저는 ‘${q.options[q.recommended]}’을 추천해요. ${q.reason} 이 상황에 하나의 정답이 있는 것은 아니에요.`}[command];}
@@ -576,20 +659,91 @@ function helpAnswer(command){
     if(stage==='map')return{hint:'당신이 만든 지도에 다음 장애물이 표시되어 있어요.',plan:'A/D 또는 좌우 방향키로 항로를 따라 배를 움직여 봐. 암초 앞에서는 새 항로를 고를 수 있어.',solve:`다음 구역은 ${nextCheckpoint(state).label}입니다. 항로를 따라가 보세요.`}[command];
     return '도움이 필요한 항구, 갈림길, 지도, 퍼즐에서 다시 불러 주세요.';
 }
+const helpLabels={hint:'작은 힌트를 줘!',locate:'암호 1개 위치 알려줘!',plan:'계획 세워줘!',solve:'답을 알려줘!',infer:'힌트 추론해줘!'};
+function renderHelpActions(){
+    const actions=$('#road-help-actions');actions.replaceChildren();
+    for(const command of ['hint','locate','plan','solve','infer']){
+        if(command==='infer'&&(state.stage!=='forest'||state.notes.length!==4))continue;
+        const b=button('',()=>selectHelp(command),'road-help-choice');
+        b.dataset.command=command;
+        b.setAttribute('aria-label',`${helpLabels[command]} ${COSTS[command]}토큰`);
+        const icon=el('span','road-choice-icon',{hint:'✦',locate:'⌖',plan:'≡',solve:'?',infer:'◎'}[command]);icon.setAttribute('aria-hidden','true');
+        b.append(icon,el('span','road-choice-label',helpLabels[command]),el('span','road-choice-cost',`${COSTS[command]} 토큰`));
+        b.disabled=Boolean(state.tinySearch)||!['forest','fork','map','reef','pond','climb'].includes(state.stage)||
+            (command==='locate'&&(state.stage!=='forest'||state.harborRoom!=='deck'||state.notes.length===4));
+        actions.append(b);
+    }
+    if(state.tinySearch)actions.append(paragraph('티니가 쪽지를 조사하고 돌아오는 중이야.'));
+    else if(state.stage==='forest'&&state.harborRoom==='cabin')actions.append(paragraph('쪽지 위치 부탁은 부두와 갑판에서 할 수 있어.'));
+}
+function selectHelp(command){
+    if(!chatOpen||!active()||state.tinySearch)return;
+    let mission;
+    if(command==='locate'){
+        if(state.stage!=='forest'||state.harborRoom!=='deck')return;
+        for(const note of harborNotes(state).filter(n=>!state.notes.includes(n.id))){
+            const point=harborApproach(harborFollower,note,state.harborRoom);
+            const route=point?harborPath(harborFollower,point,state.harborRoom):[];
+            if(route.length){mission={noteId:note.id,room:state.harborRoom,x:harborFollower.x,y:harborFollower.y,route,phase:'outbound'};break;}
+        }
+        if(!mission){appendChatMessage('tiny','지금 조사할 쪽지까지 가는 길을 찾지 못했어.');return;}
+    }
+    if(command==='infer'&&(state.stage!=='forest'||state.notes.length!==4))return;
+    const answer=command==='locate'?'아직 찾지 않은 쪽지를 내가 조사하고 올게!':command==='infer'?'실제로 선택한 길의 숫자에 동그라미를 쳤어. 잎, 달, 비, 별 순서로 읽어 봐.':helpAnswer(command);
+    useHelp(state,command,answer);state.chat.at(-1).message=helpLabels[command];
+    if(mission)state.tinySearch=mission;
+    if(command==='infer')state.notesInferred=true;
+    appendChatExchange(state.chat.at(-1));save();updateResources();renderHelpActions();
+    chatLog.scrollTop=chatLog.scrollHeight;
+    if(mission){closeHelp(false);harborToast('티니가 쪽지를 찾으러 가고 있어.');}
+    else if(command==='infer'){closeHelp(false);showInferredNotes();}
+    else if(command==='solve'&&['pond','climb'].includes(state.stage))void playPuzzleSolution();
+}
+function showInferredNotes(){
+    const b=openModal('쪽지 속 숫자');modal.dataset.layout='note';
+    const phrases={leaf:['세 번째','3'],moon:['첫','1'],rain:['네 번째','4'],star:['두 번째','2']};
+    for(const note of NOTES){
+        const row=el('article','road-inferred-note'),p=paragraph(''),[phrase,digit]=phrases[note.id],at=note.text.indexOf(phrase);
+        row.append(el('h3','',note.name));
+        p.append(document.createTextNode(note.text.slice(0,at)),el('mark','road-clue-circle',phrase),document.createTextNode(note.text.slice(at+phrase.length)));
+        row.append(p,el('span','road-clue-digit',digit));b.append(row);
+    }
+}
+function advanceTinySearch(dt){
+    const job=state.tinySearch;if(!job||job.room!==state.harborRoom)return;
+    const before={x:harborFollower.x,y:harborFollower.y};let remaining=210*dt;
+    while(remaining>0&&job.route.length){
+        const p=job.route[0],d=Math.hypot(p.x-harborFollower.x,p.y-harborFollower.y),step=Math.min(d,remaining);
+        if(d){harborFollower.x+=(p.x-harborFollower.x)*step/d;harborFollower.y+=(p.y-harborFollower.y)*step/d;}
+        remaining-=step;if(step>=d)job.route.shift();
+    }
+    job.x=harborFollower.x;job.y=harborFollower.y;harborFollower.dx=job.x-before.x;harborFollower.dy=job.y-before.y;
+    if(job.route.length)return;
+    if(job.phase==='outbound'){
+        const note=harborNotes(state).find(n=>n.id===job.noteId);
+        job.phase='return';job.route=harborPath(harborFollower,state.player,state.harborRoom);
+        if(note){discoverNote(state,note);save();render();showHarborNote(note);}
+    }else if(Math.hypot(job.x-state.player.x,job.y-state.player.y)>50){
+        job.route=harborPath(harborFollower,state.player,state.harborRoom);
+    }else{
+        harborFollower.trail=[{x:job.x,y:job.y},{...state.player}];delete state.tinySearch;save();
+    }
+}
 function showHelp(){
     if(puzzleSolving)return;
     if(chatOpen){closeHelp();return;}
     puzzleMistakes=0;hideHelpNudge();
-    keys.clear(); chatOpen=true; chatPanel.hidden=false;
+    keys.clear(); harborRoute=[]; chatOpen=true; chatPanel.hidden=false;
     updateForestPrompt();
     root.classList.add('road-chat-open');
     $('#road-help').setAttribute('aria-expanded','true');
     view.inert=true; $('#road-controls').inert=true;
     chatLog.setAttribute('aria-live','off'); chatLog.replaceChildren();
-    appendChatMessage('tiny','안녕, 나는 티니야. 무엇을 도와줄까?\n작은 단서는 /hint\n해결 순서는 /plan\n정답 /solve\n라고 적어줘!');
+    appendChatMessage('tiny','무엇을 도와줄까? 아래에서 골라 줘.');
     for(const item of state.chat) appendChatExchange(item);
     chatLog.setAttribute('aria-live','polite');chatCursor=-1;
-    chatLog.scrollTop=chatLog.scrollHeight; chatInput.focus({preventScroll:true});
+    chatLog.scrollTop=chatLog.scrollHeight;renderHelpActions();$('#road-help-actions button')?.focus({preventScroll:true});
+    harborTutorial.notify('chat-opened');
 }
 function closeHelp(focus=true){
     if(!chatOpen)return;
@@ -599,6 +753,7 @@ function closeHelp(focus=true){
     view.inert=false; $('#road-controls').inert=false;
     if(focus&&active())$('#road-help').focus({preventScroll:true});
     save();
+    harborTutorial.notify('chat-closed');
 }
 function appendChatMessage(who,message,cost){
     const row=el('article',`road-message road-message-${who}`);
@@ -627,38 +782,16 @@ function chatArrowKey(event,inInput){
     if(event.isComposing||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
     const step=event.key==='ArrowUp'?-1:event.key==='ArrowDown'?1:0;if(!step)return;
     // Inside the text box, arrows only browse when they would not move the caret.
-    if(inInput){
-        const {value,selectionStart:s,selectionEnd:e}=chatInput;
-        if(value&&!(step<0?s===0&&e===0:s===value.length&&e===value.length))return;
-        if(step>0&&chatCursor<0)return;
-    }
     if(browseChat(step))event.preventDefault();
 }
 chatLog.tabIndex=0;
 chatLog.addEventListener('keydown',event=>chatArrowKey(event,false));
 // Clicking anywhere outside the chat window closes it (the help button toggles it itself).
 document.addEventListener('pointerdown',event=>{
-    if(!chatOpen||!active()||chatPanel.contains(event.target)||$('#road-help').contains(event.target))return;
+    if(harborTutorial.active||!chatOpen||!active()||chatPanel.contains(event.target)||$('#road-help').contains(event.target))return;
     closeHelp(false);
 });
 $('#road-chat-close').addEventListener('click',()=>closeHelp());
-$('#road-chat-form').addEventListener('submit',event=>{
-    event.preventDefault();
-    if(!active()||!chatOpen)return;
-    const previousTokens=state.tokens;
-    const item=sendRoadMessage(state,chatInput.value,helpAnswer);
-    if(!item)return;
-    if(state.tokens<previousTokens){const change=$('#road-token-change');change.textContent=`-${previousTokens-state.tokens}`;change.classList.remove('is-changing');void change.offsetWidth;change.classList.add('is-changing');clearTimeout(tokenChangeTimer);tokenChangeTimer=setTimeout(()=>{change.textContent='';change.classList.remove('is-changing');},1800);}
-    chatInput.value='';
-    const browsing=chatLog.querySelector('.is-browsing');browsing?.classList.remove('is-browsing');browsing?.removeAttribute('aria-current');chatCursor=-1;
-    appendChatExchange(item);save();updateResources();
-    if(item.command==='solve'&&['pond','climb'].includes(state.stage)){void playPuzzleSolution();return;}
-    chatLog.scrollTop=chatLog.scrollHeight;chatInput.focus({preventScroll:true});
-});
-chatInput.addEventListener('keydown',event=>{
-    chatArrowKey(event,true);
-    if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing&&event.keyCode!==229){event.preventDefault();$('#road-chat-form').requestSubmit();}
-});
 $('#road-help').addEventListener('click',showHelp);
 $('#road-restart').addEventListener('click',()=>{const b=openModal('새로운 여정');b.append(paragraph('지금까지의 Road 진행과 기록을 지우고 항구에서 다시 시작할까요?'),button('처음부터 시작',()=>{resetJourneyState();closeModal();save();render();}),button('계속하기',closeModal));});
 $('#road-interact').addEventListener('click',interact);
@@ -720,13 +853,34 @@ for(const b of root.querySelectorAll('[data-move]')){
     for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>keys.delete(b.dataset.move));
     b.addEventListener('keydown',e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();if(!e.repeat)pressDirection();}});b.addEventListener('keyup',()=>keys.delete(b.dataset.move));
 }
-function clearInput(){keys.clear();save();}
+function clearInput(){keys.clear();harborRoute=[];save();}
 window.addEventListener('blur',clearInput);window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',clearInput);window.addEventListener('resize',()=>{if(hasForestScene())positionForest();});
 function frame(time){
     const dt=Math.min((time-(lastTime||time))/1000,0.05);lastTime=time;
-    if(active()&&!modal.open&&!chatOpen){
+    if(active()&&!modal.open&&!chatOpen&&(!harborTutorial.active||harborTutorial.allowsMovement)){
         animationTime+=dt;saveElapsed+=dt;const dx=Number(keys.has('right'))-Number(keys.has('left')),dy=Number(keys.has('down'))-Number(keys.has('up'));
-        if(state.stage==='forest'){const length=Math.hypot(dx,dy)||1,speed=state.harborRoom==='cabin'?250:210,x=state.player.x+dx/length*speed*dt,y=state.player.y+dy/length*speed*dt;if(harborCanWalk(x,state.player.y,state.harborRoom))state.player.x=x;if(harborCanWalk(state.player.x,y,state.harborRoom))state.player.y=y;positionForest(dx,dy);}
+        if(state.stage==='forest'){
+            const before={...state.player},speed=state.harborRoom==='cabin'?250:210;
+            if(dx||dy){
+                harborRoute=[];
+                const length=Math.hypot(dx,dy),x=state.player.x+dx/length*speed*dt,y=state.player.y+dy/length*speed*dt;
+                if(harborCanWalk(x,state.player.y,state.harborRoom))state.player.x=x;
+                if(harborCanWalk(state.player.x,y,state.harborRoom))state.player.y=y;
+            }else if(harborRoute.length){
+                let remaining=speed*dt;
+                while(remaining>0&&harborRoute.length){
+                    const target=harborRoute[0],distance=Math.hypot(target.x-state.player.x,target.y-state.player.y),step=Math.min(distance,remaining);
+                    if(distance){state.player.x+=(target.x-state.player.x)*step/distance;state.player.y+=(target.y-state.player.y)*step/distance;}
+                    remaining-=step;
+                    if(step>=distance)harborRoute.shift();
+                }
+            }
+            const mx=state.player.x-before.x,my=state.player.y-before.y;
+            if(state.tinySearch)advanceTinySearch(dt);
+            else if(harborFollower)followHarborPlayer(harborFollower,state.player,mx,my,dt);
+            positionForest(mx,my);
+            if(harborTutorial.phase==='move'&&tutorialWalkStart&&!harborRoute.length&&Math.hypot(state.player.x-tutorialWalkStart.x,state.player.y-tutorialWalkStart.y)>=8)harborTutorial.notify('moved');
+        }
         else if(state.stage==='fork'){
             const j=state.inkJourney;
             if(!forkPaused){
@@ -781,10 +935,10 @@ function frame(time){
         }
         else if(isPuzzleOpen(state))drawMap(dt);
         if(saveElapsed>0.5){saveElapsed=0;save();}
-    }requestAnimationFrame(frame);
+    }if(active()&&harborTutorial.active)harborTutorial.update();requestAnimationFrame(frame);
 }
-export function enterRoad(){root.classList.replace('screen','screen-active');keys.clear();render();if(!flowDialog.open)view.focus({preventScroll:true});}
-export function exitRoad(){closeHelp(false);root.classList.replace('screen-active','screen');keys.clear();if(modal.open)closeModal();if(flowDialog.open)flowDialog.close();save();}
+export function enterRoad(){root.classList.replace('screen','screen-active');keys.clear();render();if(!flowDialog.open)view.focus({preventScroll:true});if(state.stage==='forest'&&state.harborRoom==='deck'&&!state.harborTutorialDone){harborRoute=[];harborTutorial.start();}}
+export function exitRoad(){harborTutorial.stop();closeHelp(false);root.classList.replace('screen-active','screen');keys.clear();if(modal.open)closeModal();if(flowDialog.open)flowDialog.close();save();}
 export function getCurrentRoadBattleBackground(kind=roadBattleKind(state)){
     return kind==='mole'?'./images/battle/battle_bg_sand_night.png':'./images/battle/battle_bg_deck_night.png';
 }
@@ -803,4 +957,4 @@ export function beginVoyage(criterion){
 }
 save();render();requestAnimationFrame(frame);
 
-function resetJourneyState(){music.reset();state=freshState();chatInput.value='';document.dispatchEvent(new Event('journey-restarted'));}
+function resetJourneyState(){harborTutorial.stop();music.reset();state=freshState();document.dispatchEvent(new Event('journey-restarted'));}
