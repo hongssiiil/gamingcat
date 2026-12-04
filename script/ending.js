@@ -1,7 +1,7 @@
 import {endingRecords,endingScenes,constellationName,constellationTheme,starPositions,endingAnimation,ENDING_DURATION} from './ending-model.js';
 import {starAppearance,drawChoiceStar,drawNightDetails,drawStarlight} from './ending-art.js';
 import {drawDiorama} from './ending-diorama.js';
-import {endingEffectForJourney,drawEndingEffect} from './ending-effects.js';
+import {endingEffectForJourney,drawEndingEffect} from './ending-effects.js?v=8';
 import { BODY_FONT, EMPHASIS_FONT, gameFontsReady } from './game-fonts.js';
 
 const background=new Image();

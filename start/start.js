@@ -1,4 +1,4 @@
-import { beginVoyage, getVoyageCriterion } from '../script/road.js';
+import { beginVoyage } from '../script/road.js';
 import './backdrop.js';
 import { playHarborOpening } from './opening.js';
 
@@ -30,6 +30,3 @@ document.addEventListener('journey-restarted', () => {
     document.body.classList.remove('game-started');
     queueMicrotask(() => launch.focus());
 });
-
-// Reloading a journey keeps the original criterion instead of asking again.
-if (getVoyageCriterion()) enterVoyage();

@@ -12,16 +12,22 @@ export function endingEffectForJourney(journey){
     return {spent,band,kind:band<2?'meteor':band===2?'none':'token',density:band===0?16:band===1?8:0,busy:band===3,slow:Number.isFinite(journey?.tokens)&&journey.tokens<0};
 }
 
-const TOKEN_PHASES=Object.freeze(Array.from({length:14},(_,i)=>({
-    x:.08+(i*37%83)/100,
-    delay:i*420,
-    duration:(band,slow=false)=>band===3&&!slow?12000+(i%4)*900:18000+(i%5)*1200,
-    size:band=>band===3?7+(i%3):8+(i%2),
-})));
+let nextTokenSpawnDelay=0;
+const TOKEN_PHASES=Object.freeze(Array.from({length:14},(_,i)=>{
+    const particle={
+        x:.04+Math.random()*.92,
+        delay:nextTokenSpawnDelay,
+        duration:18000+(i%5)*900,
+        gap:600+Math.random()*2700,
+        size:9,
+    };
+    nextTokenSpawnDelay+=1050+Math.random()*1950;
+    return particle;
+}));
 
 export function drawPixelToken(ctx,x,y,size,alpha){
-    const unit=Math.max(1,Math.round(size/9)),rows=[1,3,5,7,9,7,5,3,1];
-    const left=Math.round((x-9*unit/2)/2)*2,top=Math.round((y-9*unit/2)/2)*2;
+    const unit=Math.max(.5,Math.round(size/9)*.9),rows=[1,3,5,7,9,7,5,3,1];
+    const left=Math.round(x-9*unit/2),top=Math.round(y-9*unit/2);
     ctx.save();ctx.globalAlpha*=alpha;
     for(let row=0;row<rows.length;row++){
         const width=rows[row],start=(9-width)/2;
@@ -36,14 +42,14 @@ export function drawEndingEffect(ctx,width,height,time,effect,still=false){
     if(effect.kind==='meteor')return;
     const count=effect.busy?TOKEN_PHASES.length:5,ceiling=height*.72;
     for(let i=0;i<count;i++){
-        const particle=TOKEN_PHASES[i],duration=particle.duration(effect.band,effect.slow),cycle=duration+(effect.busy?i%4*130:550);
-        const age=time-particle.delay*(effect.busy?1:2);
+        const particle=TOKEN_PHASES[i],duration=particle.duration,cycle=duration+particle.gap;
+        const age=time-particle.delay;
         if(age<0)continue;
         const phase=age%cycle;
         if(phase>=duration)continue;
         const progress=phase/duration,y=-20+progress*(ceiling+40);
-        const sway=effect.busy?Math.sin(progress*Math.PI*2+i)*1.5:0;
+        const sway=effect.busy?Math.sin(progress*Math.PI*3+i*1.7)*7:0;
         const x=width*particle.x+sway;
-        drawPixelToken(ctx,x,y,particle.size(effect.band),effect.busy?.86:.62);
+        drawPixelToken(ctx,x,y,particle.size,effect.busy?.38:.32);
     }
 }

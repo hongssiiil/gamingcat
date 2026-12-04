@@ -11,7 +11,8 @@ body {
 }
 
 .screen-navigation {
-    display: block;
+    display: none;
+    flex-wrap: wrap;
     gap: 0.5rem;
     position: fixed;
     top: 1rem;

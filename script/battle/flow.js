@@ -16,7 +16,7 @@ import {
     MOLE_INITIAL_HEALTH,
     resetBattleState,
 } from "./state.js?v=38";
-import { consumeBattleToken, renderBattleTokens, showBattleTokenLoss } from "./token.js?v=38";
+import { consumeBattleToken, renderBattleTokens, showBattleTokenLoss } from "./token.js?v=39";
 import { getBattleEncounterKind } from "./encounter.js?v=3";
 
 export function createBattleFlow({ state, tokenState, ui, navigation, renderer, tutorial, scheduler, music={play(){},stop(){}} }) {
@@ -54,6 +54,20 @@ export function createBattleFlow({ state, tokenState, ui, navigation, renderer, 
     let tutorialAutoTurnPending = false;
     let tutorialAutoPaused = false;
     let enemyActedBeforePlayer = false;
+    let tutorialTokensAtStart = 0;
+    let tutorialEventCountAtStart = 0;
+
+    function restoreTutorialTokens() {
+        const refunded = Math.max(0, tutorialTokensAtStart - tokenState.tokens);
+        if (refunded <= 0) return 0;
+        tokenState.tokens += refunded;
+        tokenState.events.splice(tutorialEventCountAtStart,
+            tokenState.events.length - tutorialEventCountAtStart,
+            ...tokenState.events.slice(tutorialEventCountAtStart).filter(event => !(event.type === "help" && event.stage === "battle")));
+        navigation.saveTokens?.();
+        renderBattleTokens(tokenState.tokens);
+        return refunded;
+    }
 
     function getEnemyName() {
         return state.enemyKind === "mole" ? "코코넛 해적" : "해적";
@@ -79,7 +93,9 @@ export function createBattleFlow({ state, tokenState, ui, navigation, renderer, 
         tutorialAutoPaused = false;
         enemyActedBeforePlayer = false;
         if (state.enemyKind === "mole" && !tutorial.hasCompletedBattleTutorial?.()) {
-            tutorial.startBattleTutorial(tutorial.markBattleTutorialComplete);
+            tutorialTokensAtStart = tokenState.tokens;
+            tutorialEventCountAtStart = tokenState.events.length;
+            tutorial.startBattleTutorial(tutorial.markBattleTutorialComplete, restoreTutorialTokens);
         }
         updateBattleMusic();
     }
@@ -200,7 +216,7 @@ export function createBattleFlow({ state, tokenState, ui, navigation, renderer, 
 
     function finishPlayerAction() {
         if (state.enemy.health <= 0) {
-            finishBattle(`${getEnemyName()}를 물리쳤다!`);
+            finishBattle(`${getEnemyName()}을 물리쳤다!`);
             return;
         }
         state.enemy.defending = false;
@@ -325,7 +341,7 @@ export function createBattleFlow({ state, tokenState, ui, navigation, renderer, 
 
     function startEnemyTurn() {
         if (state.enemy.health <= 0) {
-            finishBattle(`${getEnemyName()}를 물리쳤다!`);
+            finishBattle(`${getEnemyName()}을 물리쳤다!`);
             return;
         }
         if (state.player.health <= 0) {

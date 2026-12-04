@@ -89,6 +89,7 @@ const tutorialSteps = {
 let active = false;
 let currentStep = null;
 let onComplete = () => { };
+let onTokensStep = () => 0;
 let onRoarLessonContinue = () => { };
 let card;
 let resizeListener;
@@ -159,6 +160,7 @@ function complete() {
         "is-tutorial-message-visible",
     );
     onRoarLessonContinue = () => { };
+    onTokensStep = () => 0;
     card.hidden = true;
     document.querySelectorAll(".battle-tutorial-target").forEach((element) => {
         element.classList.remove("battle-tutorial-target");
@@ -188,6 +190,12 @@ function setStep(step, force = false) {
         return;
     }
     currentStep = step;
+    if (step === "tokens") {
+        const refunded = onTokensStep();
+        tutorialSteps.tokens.text = refunded > 0
+            ? `튜토리얼에서 사용한 토큰 ${refunded}개를 돌려받았어. 이후 필요한 순간에 토큰을 사용해.`
+            : "티니의 도움을 받을 때 사용해.";
+    }
     if (step === "done") {
         complete();
         return;
@@ -306,7 +314,7 @@ function handleTutorialKeydown(event) {
     event.stopImmediatePropagation();
 }
 
-export function startBattleTutorial(onFinish = () => { }) {
+export function startBattleTutorial(onFinish = () => { }, onTokenStep = () => 0) {
     window.clearTimeout(waitTimer);
     queuedStep = null;
     if (active) {
@@ -316,6 +324,7 @@ export function startBattleTutorial(onFinish = () => { }) {
     }
     card = document.querySelector("#battle-tutorial-card");
     onComplete = onFinish;
+    onTokensStep = onTokenStep;
     onRoarLessonContinue = () => { };
     active = true;
     document.querySelector(".menu-section")?.classList.add("is-battle-tutorial");

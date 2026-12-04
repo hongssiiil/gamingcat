@@ -50,7 +50,11 @@ let forkTransition = 0;
 let forkMotion, inkMap, forkIntroElapsed=0, forkPaused=false;
 let mapRenderer,mapMotion,mapResizeObserver;
 let state;
-try { state = restoreState(sessionStorage.getItem(STORAGE_KEY)); } catch { state = freshState(); }
+try {
+    sessionStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem('gamingCatBattleTutorialSeen');
+} catch { /* Continue with a fresh in-memory journey. */ }
+state = freshState();
 restoreHarbor(state);
 export const journeyChoiceHistory = [];
 const keys = new Set();
@@ -71,8 +75,6 @@ function announce(text) {
 function changeStage(stage) { state.stage = stage; keys.clear(); save(); render(); if (!flowDialog.open) (view.querySelector('.road-puzzle-popup [tabindex="0"]') || view).focus({ preventScroll: true }); }
 function updateResources() {
     $('#road-token').textContent = `토큰 ${state.tokens}`;
-    $('#road-debt').hidden = state.tokens >= 0;
-    $('#road-debt').textContent = `AI DEBT ${Math.max(0, -state.tokens)}`;
 }
 function openModal(title) {
     closeHelp(false);
@@ -513,10 +515,10 @@ function drawMap(dt=0){
         sheet.dataset.status=status;action.hidden=!at||puzzleOpen||celebrating;action.disabled=action.hidden;action.dataset.encounter=at?.id??'';
         sheet.querySelectorAll('.road-explore-move').forEach(b=>{b.disabled=puzzleOpen||celebrating;});
         if(at&&!puzzleOpen){
-            const label=at.id==='battle'?'해적과의 전투 [E]':at.id==='tutorial'?'코코넛 해적과 전투 연습 [E]':at.label+' 돌파 [E]';
+            const label=at.id==='battle'?'해적과의 전투 [E]':at.id==='tutorial'?'코코넛 해적과 전투 [E]':at.label+' 돌파 [E]';
             action.textContent=label;
         }
-        sheet.querySelector('.road-explore-description').textContent=puzzleOpen?'오른쪽 퍼즐 패널에서 장애물을 돌파하는 중입니다. 지도 이동은 잠시 멈춥니다.':celebrating?'돌이 사라지고 잉크 길이 이어졌습니다.':at?(at.id==='battle'||at.id==='tutorial'?'!적을 만났다! '+at.label:'! '+at.label+objectParticle(at.label)+' 만났다 !')+'. A/D 또는 좌우 방향키로 이동 (막힘). E로 '+(at.id==='battle'?'해적과의 전투.':at.id==='tutorial'?'코코넛 해적과 전투 연습.':at.label+' 돌파.'):'A/D 또는 좌우 방향키로 직접 그린 잉크 길을 탐험하세요.';
+        sheet.querySelector('.road-explore-description').textContent=puzzleOpen?'오른쪽 퍼즐 패널에서 장애물을 돌파하는 중입니다. 지도 이동은 잠시 멈춥니다.':celebrating?'돌이 사라지고 잉크 길이 이어졌습니다.':at?(at.id==='battle'||at.id==='tutorial'?'!적을 만났다! '+at.label:'! '+at.label+objectParticle(at.label)+' 만났다 !')+'. A/D 또는 좌우 방향키로 이동 (막힘). E로 '+(at.id==='battle'?'해적과의 전투.':at.id==='tutorial'?'코코넛 해적과 전투.':at.label+' 돌파.'):'A/D 또는 좌우 방향키로 직접 그린 잉크 길을 탐험하세요.';
     }
 }
 function renderReefPanel(){
@@ -947,7 +949,7 @@ export function getRoadBattleKind(){return roadBattleKind(state);}
 export const journeyTokens={get tokens(){return state.tokens;},set tokens(value){state.tokens=value;},get events(){return state.events;}};
 export function saveJourneyTokens(){save();updateResources();}
 export function returnFromTutorial(result){finishMapTutorial(state,result);save();enterRoad();}
-export function getEndingJourney(){return {choices:state.choices,events:state.events,battles:state.battleHistory||[],notes:state.notes,completed:state.completed,pondTrail:state.pondTrail,climbTrail:state.climbTrail};}
+export function getEndingJourney(){return {choices:state.choices,events:state.events,battles:state.battleHistory||[],notes:state.notes,completed:state.completed,pondTrail:state.pondTrail,climbTrail:state.climbTrail,tokens:state.tokens};}
 export function saveBattleChoice(turn){state.battleHistory??=[];if(!state.battleHistory.includes(turn))state.battleHistory.push(turn);save();}
 export function restartJourney(){resetJourneyState();save();enterRoad();}
 export function getVoyageCriterion(){return state.voyageCriterion;}
