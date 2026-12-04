@@ -26,17 +26,56 @@ const next=dialog.querySelector('.opening-next');
 const images={};
 let ready=false,finished=false,lineIndex=-1;
 const lines=[
- {speaker:'플레이어', portrait:'player/player_status_icon.png', text:'아버지는 항해를 마치면, 자기가 고른 길이 별자리가 된다고 했어.'},
- {speaker:'티니', portrait:'cat/cat_front.png', text:'내가 함께한 항해에서도 그랬어. 같은 역경 앞에서 한 사람은 돌아섰고, 다른 사람은 맞서 나아갔지.'},
- {speaker:'플레이어', portrait:'player/player_status_icon.png', text:'어느 쪽이 맞았어?'},
- {speaker:'티니', portrait:'cat/cat_front.png', text:'사람마다 소중히 여기는 게 달라. 그래서 같은 상황에서도 고른 길이 달랐고, 그 선택들이 모여 각자의 별자리가 됐어.'},
- {speaker:'플레이어', portrait:'player/player_status_icon.png', text:'내가 무엇을 소중히 여기는지도 별자리에 남겠네.'},
- {speaker:'티니', portrait:'cat/cat_front.png', text:'응. 나는 지난 항해의 기록과 지금 바다를 살펴 길을 권할게. 어떤 길을 택할지는 네가 정해.'},
- {speaker:'플레이어', portrait:'player/player_status_icon.png', text:'좋아. 이번 항해는 내 선택으로 만들어가자.'},
- {speaker:'티니', portrait:'cat/cat_front.png', text:'그래. 네 항해니까.'},
- {speaker:'플레이어', portrait:'player/player_status_icon.png', text:'나침반이 없어.'},
- {speaker:'티니', portrait:'cat/cat_front.png', text:'나침반은 배의 보물상자에 있을거야. 상자가 잠겨 있으니, 주변 쪽지에서 암호를 찾아보자.'},
- {speaker:'플레이어', portrait:'player/player_status_icon.png', text:'좋아. 쪽지를 찾아 나침반을 꺼내자.'}
+ {
+  "speaker": "플레이어",
+  "portrait": "player/player_status_icon.png",
+  "text": "아버지는 항해를 마치면, 자기가 고른 길이 별자리가 된다고 했어."
+ },
+ {
+  "speaker": "티니",
+  "portrait": "cat/cat_front.png",
+  "text": "별섬에서는 지나온 항로를 별자리로 볼 수 있대. 아버지도 그곳에 다녀오셨나 봐."
+ },
+ {
+  "speaker": "플레이어",
+  "portrait": "player/player_status_icon.png",
+  "text": "내 별자리는 어떤 모습일까?"
+ },
+ {
+  "speaker": "티니",
+  "portrait": "cat/cat_front.png",
+  "text": "아직은 모르지. 어디서 멈추고, 어느 쪽으로 돌아갈지에 따라 달라질 테니까."
+ },
+ {
+  "speaker": "플레이어",
+  "portrait": "player/player_status_icon.png",
+  "text": "처음 나가는 바다라 항해를 잘 할 수 있을지 모르겠어…"
+ },
+ {
+  "speaker": "티니",
+  "portrait": "cat/cat_front.png",
+  "text": "내가 함께 갈게. 혼자 나가는 바다는 아니니까."
+ },
+ {
+  "speaker": "플레이어",
+  "portrait": "player/player_status_icon.png",
+  "text": "바닷길을 잘 아는 네가 있어서 다행이야."
+ },
+ {
+  "speaker": "티니",
+  "portrait": "cat/cat_front.png",
+  "text": "지난 기록을 좀 알 뿐이야. 바다엔 기록에 없는 일도 생기고, 내가 좋다고 생각한 길이 네 마음에도 들지는 모르지."
+ },
+ {
+  "speaker": "플레이어",
+  "portrait": "player/player_status_icon.png",
+  "text": "그럼 가면서 같이 생각해보자. 우선 출항하려면 나침반이 필요하겠지?"
+ },
+ {
+  "speaker": "티니",
+  "portrait": "cat/cat_front.png",
+  "text": "배의 보물상자에 있을 거야. 상자가 잠겨 있으니 주변 쪽지에서 암호를 찾아보자."
+ }
 ];
 function showLine(index){
  const current=lines[index];

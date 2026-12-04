@@ -95,7 +95,7 @@ export function createEnding({onRestart}){
     function select(index,focus=false){if(!records.length)return;complete();preview(-1);selected=(index+records.length)%records.length;focused=selected;updatePanel();render();if(focus)stars.children[selected].focus({preventScroll:true});}
     function resize(){const bounds=$('.ending-art').getBoundingClientRect();if(!bounds.width)return;canvas.width=Math.round(bounds.width);canvas.height=Math.round(bounds.height);points=layout(canvas.width,canvas.height);render();}
     const resizeObserver=new ResizeObserver(resize);
-    root.addEventListener('keydown',event=>{if(dialog.open||event.target.closest('#music-controls'))return;if(elapsed<ENDING_DURATION)complete();if(event.key==='Escape'&&hovered>=0){preview(-1);return;}if(event.key==='Escape'&&!panel.hidden){event.preventDefault();closeRecord();return;}if(event.target.closest('.ending-stars')&&(event.key==='ArrowLeft'||event.key==='ArrowRight')){event.preventDefault();focused=(focused+(event.key==='ArrowRight'?1:-1)+9)%9;render();stars.children[focused].focus({preventScroll:true});}});
+    root.addEventListener('keydown',event=>{if(dialog.open||event.target.closest('#music-controls'))return;if(elapsed<ENDING_DURATION)complete();if(event.key==='Escape'&&hovered>=0){preview(-1);return;}if(event.key==='Escape'&&!panel.hidden){event.preventDefault();closeRecord();return;}if(event.target.closest('.ending-stars')&&(event.key==='ArrowLeft'||event.key==='ArrowRight')){event.preventDefault();focused=(focused+(event.key==='ArrowRight'?1:-1)+records.length)%records.length;render();stars.children[focused].focus({preventScroll:true});}});
     root.addEventListener('pointerdown',()=>{if(elapsed<ENDING_DURATION)complete();});
     $('[data-skip]').onclick=complete;
     $('[data-restart]').onclick=()=>dialog.showModal();$('[data-cancel]').onclick=()=>dialog.close();
@@ -104,8 +104,8 @@ export function createEnding({onRestart}){
     background.onload=()=>{if(active)resize();};
     function hide(){active=false;cancelAnimationFrame(animationFrame);resizeObserver.disconnect();root.className='screen ending-screen';document.querySelector('.screen-navigation').hidden=false;}
     return {hide,show(journey,result){
-        active=true;records=endingScenes(journey,result);positions=starPositions();title=constellationName(endingRecords(journey,result));tokenUsed=records.some(r=>r.tokenUsed)||journey.events?.some(e=>e.type==='help'&&e.cost>0);
-        theme=constellationTheme(endingRecords(journey,result));root.dataset.watermarkTheme=theme;
+        active=true;records=endingScenes(journey,result);positions=starPositions().slice(0,records.length);title=journey.compassVoyage?'우리의 항해 별자리':constellationName(endingRecords(journey,result));tokenUsed=records.some(r=>r.tokenUsed)||journey.events?.some(e=>e.type==='help'&&e.cost>0);
+        theme=journey.compassVoyage?'compass':constellationTheme(endingRecords(journey,result));root.dataset.watermarkTheme=theme;
         effect=endingEffectForJourney(journey);
         root.className='screen-active ending-screen';root.dataset.result=result;root.setAttribute('aria-label',`별자리 엔딩 · ${title}`);$('h1').textContent=title;$('[data-token]').hidden=!tokenUsed;document.querySelector('.screen-navigation').hidden=true;
         selected=-1;focused=0;hovered=-1;stars.replaceChildren();$('[data-status]').textContent='';
