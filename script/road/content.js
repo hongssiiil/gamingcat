@@ -5,7 +5,7 @@ export const NOTES = [
     { id: 'star', symbol: '☆', name: '별', x: 382, y: 588, site: '이끼 낀 돌 뒤', text: '별빛이 나무 사이로 보였던 길은 두 번째뿐이었다. 그쪽으로 계속 걸었다.' },
 ];
 export const PASSWORD = '3142';
-export const COSTS = { hint: 1, plan: 3, solve: 8 };
+export const COSTS = { hint: 1, locate: 1, plan: 3, solve: 8, infer: 4 };
 export const VOYAGE_CRITERIA = {
     safety: { label: '안전하게', log: '안전' },
     speed: { label: '빠르게', log: '빠른 도착' },

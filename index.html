@@ -11,10 +11,10 @@
     <link rel="stylesheet" href="style/music.css">
     <link rel="stylesheet" href="style/ending.css">
     <link rel="stylesheet" href="style/road.css">
-    <link rel="stylesheet" href="style/harbor.css">
+    <link rel="stylesheet" href="style/harbor.css?v=6">
     <link rel="stylesheet" href="style/reef.css">
     <link rel="stylesheet" href="style/battle.css?v=53">
-    <link rel="stylesheet" href="start/start.css">
+    <link rel="stylesheet" href="start/start.css?v=3">
     <link rel="stylesheet" href="start/opening.css">
     <script type="module" src="script/main.js?v=69"></script>
     <script type="module" src="start/start.js"></script>
@@ -28,21 +28,12 @@
     </nav>
 
     <main>
-        <section id="Start" class="start-screen screen-active" aria-labelledby="start-title">
+        <section id="Start" class="start-screen screen-active" aria-labelledby="start-brand-title">
             <canvas class="start-backdrop" width="1672" height="941" aria-hidden="true"></canvas>
-            <header class="start-brand"><h1>Gaming cat</h1><span aria-hidden="true">✦</span></header>
+            <header class="start-brand"><h1 id="start-brand-title">Gaming cat</h1></header>
             <div class="start-content">
-                <h2 id="start-title">이번 모험, 어떤 기준으로 도울까?</h2>
-                <div class="start-avatar" aria-hidden="true"><img src="images/character/cat/cat_front.png" alt=""><span class="start-spark"></span></div>
-                <div class="start-composer">
-                    <input id="start-criterion-display" type="text" readonly tabindex="-1" aria-label="선택한 항해 방식" placeholder="원하는 항해 방식을 선택해줘...">
-                    <button type="button" id="start-launch" aria-label="선택한 방식으로 모험 시작하기" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4v3h3v3h3v3h-4V9h-2v12h-4V9H8v3H4V9h3V6h3z"/></svg></button>
-                </div>
-                <div class="start-choices" role="group" aria-labelledby="start-title">
-                    <button type="button" data-criterion="safety" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#162239" d="M10 1h4v2h4v2h4v9h-2v4h-3v3h-3v2h-4v-2H7v-3H4v-4H2V5h4V3h4z"/><path fill="#a7bdd0" d="M10 3h4v2h4v2h2v7h-2v3h-3v3H9v-3H6v-3H4V7h2V5h4z"/><path fill="#e7edf1" d="M10 3h2v16H9v-3H7v-3H5V7h3V5h2z"/><path fill="#5277b7" d="M7 10h3v3h2v-3h2V8h3v4h-2v3h-3v2H9v-3H7z"/></svg><span>안전하게</span></button>
-                    <button type="button" data-criterion="speed" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#1b2330" d="M11 1h6v8h5v5h-5v4h-3v5H8v-9H2V9h4V5h3V1z"/><path fill="#f0c34f" d="M11 3h3v8h5v2h-5v4h-3v4h-1V12H5v-2h3V6h3z"/><path fill="#ffe69b" d="M11 3h2v7h-3V7h1zM5 10h8v2H5z"/></svg><span>빠르게</span></button>
-                    <button type="button" data-criterion="discovery" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#172538" d="M7 1h10v2h4v4h2v10h-2v4h-4v2H7v-2H3v-4H1V7h2V3h4z"/><path fill="#b58b46" d="M7 3h10v2h3v3h1v8h-2v3h-3v2H8v-2H5v-3H3V8h2V5h2z"/><path fill="#f4dfa2" d="M8 4h8v2h3v3h1v6h-2v3h-3v2H9v-2H6v-3H4V9h2V6h2z"/><path fill="#e8edf0" d="M9 7h6v2h2v6h-2v2H9v-2H7V9h2z"/><path fill="#a04c43" d="M14 7h3v3h-2v3h-3v-3h2z"/><path fill="#4c7b98" d="M9 12h3v3h-2v2H7v-3h2z"/></svg><span>새롭게</span></button>
-                </div>
+                <div class="start-avatar"><img src="images/character/cat/cat_front.png" alt="픽셀 고양이"></div>
+                <button type="button" id="start-launch" aria-label="start, 컷씬 시작하기">start</button>
             </div>
         </section>
 
@@ -62,14 +53,7 @@
                     <button type="button" id="road-chat-close" aria-label="티니 대화 닫기">×</button>
                 </header>
                 <div id="road-chat-log" class="road-chat-log" role="log" aria-label="티니와의 대화" aria-live="polite" aria-relevant="additions"></div>
-                <form id="road-chat-form" class="road-chat-form">
-                    <label for="road-chat-input" class="road-sr-only">티니에게 메시지 보내기</label>
-                    <div class="road-chat-composer">
-                        <textarea id="road-chat-input" rows="2" maxlength="300" placeholder="티니에게 메시지 보내기…" aria-describedby="road-chat-command-guide"></textarea>
-                        <button type="submit" id="road-chat-send" aria-label="메시지 전송">↑</button>
-                    </div>
-                    <p id="road-chat-command-guide">/hint 1 · /plan 3 · /solve 8 토큰 · ↑↓ 지난 대화</p>
-                </form>
+                <div id="road-help-actions" class="road-help-actions" aria-label="티니에게 부탁하기"></div>
             </section>
             <div class="road-controls" id="road-controls" aria-label="이동 조작">
                 <button type="button" data-move="up" aria-label="위로 이동">↑</button>

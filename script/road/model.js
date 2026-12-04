@@ -8,10 +8,11 @@ import { puzzleTiles, validPuzzle, startPuzzle, hasUniqueClimbMoves, hasLimitedP
 export const STORAGE_KEY = 'gamingCatRoadV2';
 export const STAGES = ['forest', 'routeMissing', 'contract', 'stopped', 'topic', 'fork', 'summary', 'map', 'reef', 'pond', 'climb', 'battleReady'];
 export function freshState() {
-    return { harborVersion:1, harborRoom:'deck', chestOpened:false, version: 2, tokenBudgetVersion:2, stage: 'forest', tokens: 30, notes: [], topic: '항해', interest: '', voyageCriterion:null,
+    const state = { harborVersion:1, harborRoom:'deck', harborTutorialDone:false, chestOpened:false, version: 2, tokenBudgetVersion:2, stage: 'forest', tokens: 30, notes: [], topic: '항해', interest: '', voyageCriterion:null,
         choices: [], completedPaths: [], inkJourney: initialJourney(), events: [], chat: [], player: { x: 340, y: 483 }, mapDistance: 0,
         mapPathVersion:1,mapFurthest:0,puzzleBoards:{},reef:null,reefRoutes:[],
         completed: [], pondTrail: [], climbTrail: [], puzzle: { pond: 0, climb: 0 }, fork: { startY:270, lane: 1, progress: 0, resistance: 0, seconds: 0, resisted: false } };
+    restoreHarbor(state);return state;
 }
 export function restoreState(raw) {
     try {
@@ -77,6 +78,7 @@ export function restoreState(raw) {
         }
         // Increase legacy allowances once, preserving spending and journey progress.
         if(s.tokenBudgetVersion!==2){s.tokens+=s.tokenBudgetVersion===1?10:20;s.tokenBudgetVersion=2;}
+        if(typeof s.harborTutorialDone!=='boolean')s.harborTutorialDone=s.stage!=='forest'||s.notes.length>0||s.events.length>0||Boolean(s.emptyHarborCrates?.length);
         restoreHarbor(s);restoreReef(s);
         return s;
     } catch { return freshState(); }

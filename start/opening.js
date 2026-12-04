@@ -23,28 +23,23 @@ const portraitFrame=dialog.querySelector('.opening-portrait-frame');
 const speaker=dialog.querySelector('.opening-speaker');
 const line=dialog.querySelector('.opening-line');
 const next=dialog.querySelector('.opening-next');
-const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const images={};
-let time=0,last=null,elapsed=0,ready=false,raf=0,finished=false,lineIndex=-1;
-const cameras={start:{x:0,y:-2164.3,s:3.3},pair:{x:-466,y:-895,s:2.1},star:{x:-1392.7,y:-157.4,s:2.3}};
-let cameraFrom=cameras.start,cameraTo=cameras.pair;
+let ready=false,finished=false,lineIndex=-1;
 const lines=[
- {speaker:'티니', portrait:'cat/cat_front.png', camera:'star', text:'저 별이 별섬의 위치를 알려주고 있어.'},
- {speaker:'티니', portrait:'cat/cat_front.png', camera:'star', text:'옛날엔 누군가 정해둔 별자리만 따라가면 안전했지만, 그 빛은 이제 사라졌어. 정해진 길은 더 이상 없다는 뜻이야.'},
- {speaker:'플레이어', portrait:'player/player_status_icon.png', camera:'pair', text:'정해진 길이 없어도 괜찮아. 내가 직접 별을 이어서 별섬까지 갈 거야.'},
- {speaker:'티니', portrait:'cat/cat_front.png', camera:'pair', text:'네 결정이라면 나도 함께할게. 난 대략적인 방향만 확인할 뿐, 항해하는 건 네 몫이니까.'},
- {speaker:'티니', portrait:'cat/cat_front.png', camera:'pair', text:'출항하기 전에 먼저 배 안을 둘러보자. 네 선택을 도울 단서가 남아 있을지도 몰라.'}
+ {speaker:'플레이어', portrait:'player/player_status_icon.png', text:'아버지는 항해를 마치면, 자기가 고른 길이 별자리가 된다고 했어.'},
+ {speaker:'티니', portrait:'cat/cat_front.png', text:'내가 함께한 항해에서도 그랬어. 같은 역경 앞에서 한 사람은 돌아섰고, 다른 사람은 맞서 나아갔지.'},
+ {speaker:'플레이어', portrait:'player/player_status_icon.png', text:'어느 쪽이 맞았어?'},
+ {speaker:'티니', portrait:'cat/cat_front.png', text:'사람마다 소중히 여기는 게 달라. 그래서 같은 상황에서도 고른 길이 달랐고, 그 선택들이 모여 각자의 별자리가 됐어.'},
+ {speaker:'플레이어', portrait:'player/player_status_icon.png', text:'내가 무엇을 소중히 여기는지도 별자리에 남겠네.'},
+ {speaker:'티니', portrait:'cat/cat_front.png', text:'응. 나는 지난 항해의 기록과 지금 바다를 살펴 길을 권할게. 어떤 길을 택할지는 네가 정해.'},
+ {speaker:'플레이어', portrait:'player/player_status_icon.png', text:'좋아. 이번 항해는 내 선택으로 만들어가자.'},
+ {speaker:'티니', portrait:'cat/cat_front.png', text:'그래. 네 항해니까.'},
+ {speaker:'플레이어', portrait:'player/player_status_icon.png', text:'나침반이 없어.'},
+ {speaker:'티니', portrait:'cat/cat_front.png', text:'나침반은 배의 보물상자에 있을거야. 상자가 잠겨 있으니, 주변 쪽지에서 암호를 찾아보자.'},
+ {speaker:'플레이어', portrait:'player/player_status_icon.png', text:'좋아. 쪽지를 찾아 나침반을 꺼내자.'}
 ];
-function smooth(t){t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
-function mix(a,b,t){const q=smooth(t);return{x:a.x+(b.x-a.x)*q,y:a.y+(b.y-a.y)*q,s:a.s+(b.s-a.s)*q}}
-function cameraAt(){
- return reduce?cameraTo:mix(cameraFrom,cameraTo,elapsed/(lineIndex<0?2800:2200));
-}
 function showLine(index){
- cameraFrom=cameraAt();
  const current=lines[index];
- cameraTo=cameras[current.camera];
- elapsed=0;
  lineIndex=index;
  portrait.src=new URL('../images/character/'+current.portrait,import.meta.url).href;
  portrait.alt=current.speaker;
@@ -53,7 +48,6 @@ function showLine(index){
  line.textContent=current.text;
  dialogue.hidden=false;
  next.focus({preventScroll:true});
- draw();
 }
 function advance(){
  if(!ready||finished)return;
@@ -74,10 +68,7 @@ const replacedCat=[[1043,430],[1064,445],[1084,430],[1108,461],[1110,488],[1136,
 function path(points){ctx.moveTo(...points[0]);for(let i=1;i<points.length;i++)ctx.lineTo(...points[i]);ctx.closePath()}
 function drawCat(){
  ctx.save();ctx.translate(1012,480);ctx.scale(.0875,.0875);
- // Original image, unaltered: only its existing left-hand tail pivots in a small arc.
- ctx.save();ctx.translate(440,720);ctx.rotate(reduce?0:Math.sin(time/1700)*.08+Math.sin(time/3100)*.018);ctx.translate(-440,-720);
- ctx.drawImage(images['10-cat-original'],0,400,460,440,0,400,460,440);ctx.restore();
- ctx.beginPath();ctx.rect(0,0,1544,1019);ctx.rect(0,400,440,440);ctx.clip('evenodd');
+ // Draw the original cat once as part of the still background.
  ctx.drawImage(images['10-cat-original'],0,0);ctx.restore();
 }
 function drawPair(){
@@ -89,7 +80,7 @@ function drawPair(){
  // Limit the generated recolor to the two clothing bands, keeping the rest exact.
  ctx.drawImage(images['16-pier-gray-trim'],951,552,28,18,951,552,28,18);
  ctx.drawImage(images['16-pier-gray-trim'],980,528,38,26,980,528,38,26);
- ctx.save();ctx.translate(962,492);ctx.rotate(reduce?0:Math.sin(time/1900)*.018+Math.sin(time/3300)*.007);ctx.translate(-962,-492);
+ ctx.save();
  ctx.beginPath();path(cape);ctx.clip();ctx.drawImage(images['15-pier-approved'],0,0,1672,941);ctx.restore();
  drawCat();
  ctx.restore();
@@ -97,21 +88,19 @@ function drawPair(){
 function draw(){
  if(!ready)return;
  ctx.clearRect(0,0,W,H);ctx.save();ctx.imageSmoothingEnabled=false;
- const camera=cameraAt();ctx.translate(camera.x,camera.y);ctx.scale(camera.s,camera.s);
  ctx.drawImage(images['01-sky-sea-base'],0,0,W,H);
- sprite('02-cloud-bank',[0,330,1672,310],-170+Math.sin(time/28000)*85,8,1500,280,.57);
- sprite('02-cloud-bank',[0,330,1672,310],440-Math.sin(time/37000)*55,210,1350,250,.73);
- sprite('02-cloud-bank',[0,330,1672,310],-190+Math.sin(time/19000)*35,330,1150,215,.49);
- sprite('07-guiding-star',[470,480,320,320],950,254,38,38,.72+.28*Math.sin(time/900)**2);
+ sprite('02-cloud-bank',[0,330,1672,310],-170,8,1500,280,.57);
+ sprite('02-cloud-bank',[0,330,1672,310],440,210,1350,250,.73);
+ sprite('02-cloud-bank',[0,330,1672,310],-190,330,1150,215,.49);
+ sprite('07-guiding-star',[470,480,320,320],950,254,38,38,.72);
  sprite('03-distant-island',[65,215,2050,285],900,526,640,89);
  ctx.save();ctx.translate(0,1228);ctx.scale(1,-.63);sprite('03-distant-island',[65,215,2050,285],900,526,640,89,.16);ctx.restore();
- sprite('08-water-glints',[0,320,1672,500],Math.sin(time/2200)*8,625,1700,300,.13+.13*Math.sin(time/1700)**2);
+ sprite('08-water-glints',[0,320,1672,500],0,625,1700,300,.13);
  drawPair();
  // Lantern stays behind the seated pair, on the open part of the planks.
- const flicker=.94+.06*Math.sin(time/180)*Math.sin(time/370);
  glow(455,728,70,28,.18);
- ctx.save();ctx.filter='brightness('+flicker+')';sprite('06-lantern',[225,110,640,1230],439,670,27,52);ctx.restore();
- glow(452,705,43,50,.15+.035*Math.sin(time/230)**2);
+ ctx.save();ctx.filter='brightness(.94)';sprite('06-lantern',[225,110,640,1230],439,670,27,52);ctx.restore();
+ glow(452,705,43,50,.15);
  ctx.restore();
 }
 
@@ -119,8 +108,6 @@ function finish(){
  if(finished)return;
  finished=true;
  clearTimeout(loadTimeout);
- cancelAnimationFrame(raf);
- document.removeEventListener('visibilitychange',onVisibility);
  dialog.removeEventListener('keydown',onKey,true);
  dialog.removeEventListener('keyup',onKey,true);
  document.body.classList.remove('opening-pending');
@@ -128,28 +115,11 @@ function finish(){
  dialog.remove();
  resolve();
 }
-function paint(now){
- raf=0;
- if(finished||document.hidden){last=null;return;}
- const dt=last===null?0:Math.min(100,now-last);
- last=now;
- elapsed+=dt;
- if(!reduce)time+=dt;
- if(lineIndex<0&&elapsed>=2800)showLine(0);
- draw();
- if(!reduce)raf=requestAnimationFrame(paint);
-}
-function onVisibility(){
- cancelAnimationFrame(raf);
- last=null;
- if(!document.hidden&&ready&&!finished&&!reduce)raf=requestAnimationFrame(paint);
-}
 skip.addEventListener('click',finish);
 next.addEventListener('click',advance);
 dialog.addEventListener('keydown',onKey,true);
 dialog.addEventListener('keyup',onKey,true);
 dialog.addEventListener('cancel',event=>{event.preventDefault();finish();});
-document.addEventListener('visibilitychange',onVisibility);
 dialog.showModal();
 document.body.classList.remove('opening-pending');
 const loadTimeout=setTimeout(finish,12000);
@@ -163,8 +133,8 @@ else Promise.all(names.map(name=>new Promise((resolve,reject)=>{
  clearTimeout(loadTimeout);
  if(finished)return;
  ready=true;
- if(reduce)showLine(0);
- else {draw();raf=requestAnimationFrame(paint);}
+ draw();
+ showLine(0);
 }).catch(()=>finish());
 });
 }

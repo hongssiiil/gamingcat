@@ -3,12 +3,19 @@ import assert from 'node:assert/strict';
 import { NOTES, PASSWORD } from './content.js';
 import { freshState, restoreState } from './model.js';
 import { discoverNote } from './forest.js';
-import { HARBOR_NOTES, HARBOR_SIZE, harborCanWalk, harborTargets, nearbyHarborTarget, canUseHarborTarget, changeHarborRoom, unlockHarborChest, harborObstacles } from './harbor-layout.js';
+import { harborNotes, HARBOR_CRATES, HARBOR_CONTAINERS, isHarborContainer, HARBOR_SIZE, harborCanWalk, harborTargets, nearbyHarborTarget, canUseHarborTarget, changeHarborRoom, unlockHarborChest } from './harbor-layout.js';
 
-test('all four original clue texts and password are retained with 2/1/1 placement',()=>{
+test('four clues occupy distinct random crates with two on the dock and two on the ship; reload preserves slots',()=>{
+    const state=freshState(),HARBOR_NOTES=harborNotes(state);
     assert.deepEqual(HARBOR_NOTES.map(n=>n.text),NOTES.map(n=>n.text));
     assert.deepEqual(HARBOR_NOTES.map(n=>n.id),['leaf','moon','rain','star']);
-    assert.deepEqual(HARBOR_NOTES.map(n=>n.room),['deck','deck','deck','cabin']);
+    assert.ok(HARBOR_NOTES.every(n=>n.room==='deck'));
+    assert.equal(new Set(state.harborNoteCrates).size,4);
+    assert.equal(state.harborNoteCrates.filter(i=>i<11).length,2);
+    assert.ok(HARBOR_NOTES.some(n=>n.crateId==='barrel-2'));
+    assert.equal(HARBOR_NOTES.filter(n=>['crate-11','crate-12'].includes(n.crateId)).length,1);
+    assert.deepEqual(harborNotes(restoreState(JSON.stringify(state))),HARBOR_NOTES);
+    assert.equal(freshState().harborNoteCrates.length,4);
     assert.equal(PASSWORD,'3142');
 });
 
@@ -25,7 +32,7 @@ test('walkable routes connect spawn, all notes, chest, and both stair landings',
                 if(harborCanWalk(nx,ny,room)&&harborCanWalk(x+dx/2,y+dy/2,room))queue.push([nx,ny]);
             }
         }
-        for(const t of harborTargets(room))assert.ok(found.has(t.id),room+': unreachable '+t.id);
+        for(const t of harborTargets(room).filter(t=>!isHarborContainer(t)))assert.ok(found.has(t.id),room+': unreachable '+t.id);
     }
 });
 
@@ -66,22 +73,47 @@ test('chest is interactive from every accessible side, including the upper deck 
     assert.notEqual(nearbyHarborTarget({x:1200,y:520},'deck')?.id,'chest');
 });
 
-test('found notes can be reread from afar; unread notes and the chest still need a visit',()=>{
-    const s=freshState(),[leaf,moon]=HARBOR_NOTES;s.harborRoom='deck';s.player={x:1352,y:600};
-    assert.equal(canUseHarborTarget(s,leaf),false);
-    s.player={x:leaf.x,y:leaf.y};assert.equal(canUseHarborTarget(s,leaf),true);
-    discoverNote(s,leaf);s.player={x:1352,y:600};
-    assert.equal(canUseHarborTarget(s,leaf),true);
-    assert.equal(canUseHarborTarget(s,moon),false);
+test('unread crates need proximity; discovered notes can be reopened from afar',()=>{
+    const s=freshState();s.player={x:340,y:483};
+    const note=harborNotes(s).find(note=>note.crateId==='barrel-2');
+    const crate=HARBOR_CONTAINERS.find(c=>c.id==='barrel-2');
+    assert.equal(canUseHarborTarget(s,crate),false);
+    s.player={x:1435,y:580};assert.equal(canUseHarborTarget(s,crate),true);
+    s.player={x:340,y:483};
+    discoverNote(s,note);assert.equal(canUseHarborTarget(s,crate),true);
     assert.equal(canUseHarborTarget(s,{id:'chest'}),false);
 });
 
-test('unread notes peek out from behind a prop; found notes are drawn in front of it',()=>{
-    for(const note of HARBOR_NOTES){
-        const [x,y,w,h]=note.paper;
-        const covers=harborObstacles(note.room).filter(([a,b,bw,bh])=>x<a+bw&&x+w>a&&y<b+bh&&y+h>b);
-        assert.ok(covers.length,note.id+' paper is not tucked behind anything');
-        assert.ok(covers.every(([a,b,bw,bh])=>!(x>=a&&x+w<=a+bw&&y>=b&&y+h<=b+bh)),note.id+' paper is fully hidden');
-        assert.ok(note.foundDepth>note.depth+1,note.id+' found paper stays behind its prop');
-    }
+test('empty barrels persist and old ship clues migrate without losing discovered notes',()=>{
+    const s=freshState();s.harborNoteCrates=[0,1,11,12];s.notes=['star'];
+    const notes=harborNotes(s);
+    assert.equal(notes.find(n=>n.id==='star').crateId,'barrel-2');
+    assert.deepEqual(s.notes,['star']);
+    s.emptyHarborCrates=['barrel-0'];
+    const restored=restoreState(JSON.stringify(s));
+    assert.deepEqual(restored.emptyHarborCrates,['barrel-0']);
+    restored.player={x:1400,y:700};
+    assert.ok(canUseHarborTarget(restored,HARBOR_CONTAINERS.find(c=>c.id==='barrel-0')));
+});
+
+test('discovering a note records it immediately and only once',()=>{
+    const state=freshState(),[note]=harborNotes(state);
+    assert.deepEqual(state.notes,[]);
+    discoverNote(state,note);discoverNote(state,note);
+    assert.deepEqual(state.notes,[note.id]);
+    assert.equal(state.events.filter(e=>e.type==='note').length,1);
+    assert.deepEqual(harborNotes(state).find(n=>n.id===note.id),note);
+});
+
+test('inspected empty crates persist and can be checked remotely; a new journey clears them',()=>{
+    const s=freshState(),notes=harborNotes(s);
+    const empty=HARBOR_CRATES.find(c=>!notes.some(n=>n.crateId===c.id));
+    s.emptyHarborCrates=[empty.id];
+    const restored=restoreState(JSON.stringify(s));
+    assert.deepEqual(restored.emptyHarborCrates,[empty.id]);
+    restored.player={x:1500,y:700};
+    assert.equal(canUseHarborTarget(restored,empty),true);
+    assert.deepEqual(freshState().emptyHarborCrates??[],[]);
+    s.emptyHarborCrates.push(notes[0].crateId,'invalid-crate');
+    assert.deepEqual(restoreState(JSON.stringify(s)).emptyHarborCrates,[empty.id]);
 });

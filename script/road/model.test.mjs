@@ -4,6 +4,21 @@ import { SCENARIOS, TOPICS, CHECKPOINTS, VOYAGE_CRITERIA } from './content.js';
 import { finishMapTutorial } from './map-battle.js';
 import { freshState, restoreState, setVoyageCriterion, useHelp, sendRoadMessage, moveFork, walkFork, choose, solvePuzzle, puzzleMoves, routeMetrics, advanceMap, finishPuzzle, pressPondStone, pressClimbStone } from './model.js';
 
+test('harbor guide completion persists without collecting notes or spending tokens, and resets for a new journey', () => {
+    const state=freshState();
+    assert.equal(state.harborTutorialDone,false);
+    state.harborTutorialDone=true;
+    const restored=restoreState(JSON.stringify(state));
+    assert.equal(restored.harborTutorialDone,true);
+    assert.deepEqual(restored.notes,[]);
+    assert.equal(restored.tokens,30);
+    assert.equal(freshState().harborTutorialDone,false);
+    delete state.harborTutorialDone;
+    assert.equal(restoreState(JSON.stringify(state)).harborTutorialDone,false);
+    state.notes=['leaf'];
+    assert.equal(restoreState(JSON.stringify(state)).harborTutorialDone,true);
+});
+
 test('opening criterion survives harbor progress and reloads, but resets for a new journey', () => {
     for(const criterion of Object.keys(VOYAGE_CRITERIA)){
         const s=freshState();assert.equal(setVoyageCriterion(s,criterion),true);
@@ -125,7 +140,14 @@ test('obstacles lock the map, completion preserves location and unlocks only the
     }
 });
 test('missing, legacy and malformed saves start safely', () => {
-    for(const data of [null,'{','[]','{"version":1}',JSON.stringify({...freshState(),fork:null})]) assert.deepEqual(restoreState(data),freshState());
+    for(const data of [null,'{','[]','{"version":1}',JSON.stringify({...freshState(),fork:null})]) {
+        const restored=restoreState(data),fresh=freshState();
+        assert.equal(new Set(restored.harborNoteCrates).size,4);
+        assert.equal(restored.harborNoteCrates.filter(i=>i<11).length,2);
+        assert.ok(restored.harborNoteCrates.includes(15));
+        fresh.harborNoteCrates=restored.harborNoteCrates;
+        assert.deepEqual(restored,fresh);
+    }
 });
 
 test('twenty-token saves migrate once, including negative balances, without erasing progress',()=>{

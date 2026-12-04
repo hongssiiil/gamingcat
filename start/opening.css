@@ -24,7 +24,7 @@ body:has(#harbor-opening[open]) #music-controls { visibility: hidden; pointer-ev
     display: block;
     width: 100%;
     height: 100%;
-    object-fit: contain;
+    object-fit: cover;
     image-rendering: pixelated;
 }
 .opening-skip {
@@ -48,13 +48,13 @@ body:has(#harbor-opening[open]) #music-controls { visibility: hidden; pointer-ev
     position:absolute;
     left:50%;
     transform:translateX(-50%);
-    bottom:max(20px,calc((100dvh - 100vw * 941 / 1672) / 2 + 20px));
+    bottom:max(8px,env(safe-area-inset-bottom));
     display:grid;
     grid-template-columns:80px minmax(0,1fr);
     column-gap:22px;
     width:min(1040px,calc(100% - 48px),calc(100dvh * 1672 / 941 - 48px));
     min-height:190px;
-    max-height:48dvh;
+    max-height:40dvh;
     overflow:auto;
     margin:0;
     padding:16px 24px 8px;
@@ -100,7 +100,7 @@ body:has(#harbor-opening[open]) #music-controls { visibility: hidden; pointer-ev
 .opening-next:hover { color:#382515; }
 .opening-next:focus-visible { outline:2px solid #846137; outline-offset:4px; }
 @media(max-width:580px) {
-    .opening-dialogue { width:calc(100% - 24px); grid-template-columns:48px minmax(0,1fr); column-gap:12px; border-width:14px; border-image-width:14px; padding:12px 8px 4px; min-height:200px; bottom:max(12px,env(safe-area-inset-bottom)); max-height:55dvh; }
+    .opening-dialogue { width:calc(100% - 24px); grid-template-columns:48px minmax(0,1fr); column-gap:12px; border-width:14px; border-image-width:14px; padding:12px 8px 4px; min-height:160px; bottom:max(8px,env(safe-area-inset-bottom)); max-height:40dvh; }
     .opening-portrait-frame { width:48px; height:48px; padding:3px; border-width:2px; }
     .opening-portrait-frame[data-speaker="티니"] { padding:1px; }
     .opening-speaker { font-size:17px; margin-bottom:8px; }
@@ -109,11 +109,10 @@ body:has(#harbor-opening[open]) #music-controls { visibility: hidden; pointer-ev
     .opening-skip { top:10px; right:12px; padding:8px 12px; font-size:14px; }
 }
 @media(orientation:portrait) {
-    #harbor-opening canvas { object-fit:cover; }
-    .opening-dialogue { bottom:max(12px,env(safe-area-inset-bottom)); }
+    .opening-dialogue { max-height:38dvh; }
 }
 @media(max-height:500px) and (orientation:landscape) {
-    .opening-dialogue { max-height:50dvh; min-height:0; bottom:max(8px,calc((100dvh - 100vw * 941 / 1672) / 2 + 8px)); padding:6px 16px 0; border-width:14px; border-image-width:14px; grid-template-columns:48px minmax(0,1fr); gap:12px; }
+    .opening-dialogue { max-height:32dvh; min-height:0; bottom:max(4px,env(safe-area-inset-bottom)); padding:6px 16px 0; border-width:14px; border-image-width:14px; grid-template-columns:48px minmax(0,1fr); gap:12px; }
     .opening-portrait-frame { width:48px; height:48px; padding:3px; }
     .opening-speaker { font-size:16px; margin-bottom:4px; }
     .opening-line { font-size:16px; line-height:1.5; }

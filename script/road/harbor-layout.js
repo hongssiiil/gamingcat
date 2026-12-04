@@ -6,16 +6,30 @@ export const HARBOR_START = { x:340, y:483 };
 export const CRATES = [[60,225],[158,225],[60,330],[158,330],[485,220],[585,220],[485,325],[585,325],[60,576],[158,576],[256,576],[1207,337,86,93],[1416,380,86,93]];
 export const BARRELS = [[270,350],[420,600],[1435,490],[405,350]];
 export const LAMPS = [[395,235],[582,590],[365,480]];
-// Unread notes are tucked behind cargo so only a corner peeks out (`depth`
-// sits just under the covering prop). Once found, a note is drawn above that
-// prop at `foundDepth` and shows its symbol.
-const places = [
-    {room:'deck',x:258,y:278,site:'부두 북쪽 상자 틈',paper:[234,253,32,38],depth:323},
-    {room:'deck',x:354,y:628,site:'부두 남쪽 상자 틈',paper:[330,604,32,38],depth:674},
-    {room:'deck',x:1300,y:389,site:'갑판 왼쪽 상자 틈',paper:[1277,360,32,38],depth:429},
-    {room:'cabin',x:404,y:622,site:'선실 책장 틈',paper:[378,590,24,32],depth:679},
-].map(p=>({...p,foundDepth:p.depth+2}));
-export const HARBOR_NOTES = NOTES.map((note,i)=>({...note,...places[i]}));
+export const HARBOR_CRATES = CRATES.map(([x,y,w=92,h=99],index)=>({
+    id:'crate-'+index,room:'deck',x:x+w/2,y:y+h/2,
+    site:(index<11?'부두':'배 위')+' 상자 '+(index<11?index+1:index-10),
+    interactionBox:[x,y,w,h],paper:[x+w/2-16,y+h/2-19,32,38],foundDepth:y+h+2
+}));
+export const HARBOR_CONTAINERS=[...HARBOR_CRATES,...BARRELS.map(([x,y],index)=>({
+    id:'barrel-'+index,room:'deck',x:x+22.5,y:y+33.5,site:(index===2?'배 위':'부두')+' 나무통 '+(index+1),
+    interactionBox:[x,y,45,67],paper:[x+6.5,y+14,32,38],foundDepth:y+69
+}))];
+export const isHarborContainer=target=>/^(crate|barrel)-/.test(target.id);
+export function harborNotes(state){
+    const slots=state.harborNoteCrates;
+    // Keep the existing dock placements and collected clues when moving one ship clue into its barrel.
+    if(Array.isArray(slots)&&slots.length===4&&slots.includes(11)&&slots.includes(12))slots[slots.indexOf(12)]=15;
+    if(!Array.isArray(slots)||slots.length!==4||new Set(slots).size!==4||
+        slots.some(i=>!Number.isInteger(i)||i<0||!HARBOR_CONTAINERS[i])||slots.filter(i=>i<11).length!==2||!slots.includes(15)||!slots.some(i=>i===11||i===12)){
+        const shuffle=list=>{for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]];}return list;};
+        state.harborNoteCrates=shuffle([...shuffle(Array.from({length:11},(_,i)=>i)).slice(0,2),Math.random()<.5?11:12,15]);
+    }
+    return NOTES.map((note,i)=>{
+        const crate=HARBOR_CONTAINERS[state.harborNoteCrates[i]];
+        return {...note,...crate,id:note.id,crateId:crate.id};
+    });
+}
 export const CHEST = {id:'chest',room:'deck',x:1352,y:728,site:'잠긴 보물상자',interactionBox:[1293,675,118,101]};
 export const CABIN_ENTRY = {id:'cabin-entry',room:'deck',x:1352,y:333,site:'선실로 내려가는 계단'};
 export const CABIN_EXIT = {id:'cabin-exit',room:'cabin',x:500,y:520,site:'갑판으로 올라가는 계단'};
@@ -51,7 +65,7 @@ export function harborCanWalk(x,y,room='deck'){
         return ground.some(p=>pointInPolygon(px,py,p))&&!boxes.some(([a,b,w,h])=>px>=a&&px<=a+w&&py>=b&&py<=b+h);
     });
 }
-export function harborTargets(room){return [...HARBOR_NOTES,CHEST,CABIN_ENTRY,CABIN_EXIT].filter(t=>t.room===room);}
+export function harborTargets(room){return [...HARBOR_CONTAINERS,CHEST,CABIN_ENTRY,CABIN_EXIT].filter(t=>t.room===room);}
 export function nearbyHarborTarget(player,room='deck'){
     let result=null,distance=Infinity;
     for(const target of harborTargets(room)){
@@ -66,10 +80,24 @@ export function nearbyHarborTarget(player,room='deck'){
 // A note already found can be reread from anywhere; everything else needs the
 // player to walk up to it first.
 export function canUseHarborTarget(state,target){
+    if(isHarborContainer(target)){
+        if(state.emptyHarborCrates?.includes(target.id))return true;
+        if(harborNotes(state).some(note=>note.crateId===target.id&&state.notes.includes(note.id)))return true;
+        const crate=HARBOR_CONTAINERS.find(crate=>crate.id===target.id);
+        if(!crate||state.harborRoom!==crate.room)return false;
+        const [x,y,w,h]=crate.interactionBox,p=state.player;
+        return Math.hypot(Math.max(x-p.x,0,p.x-x-w),Math.max(y-p.y,0,p.y-y-h))<=65;
+    }
     if(state.notes?.includes(target.id))return true;
     return nearbyHarborTarget(state.player,state.harborRoom)?.id===target.id;
 }
 export function restoreHarbor(state){
+    const job=state.tinySearch;
+    if(job&&(!['outbound','return'].includes(job.phase)||job.room!=='deck'||state.stage!=='forest'||state.harborRoom!=='deck'||
+        !NOTES.some(n=>n.id===job.noteId)||!Number.isFinite(job.x)||!Number.isFinite(job.y)||!harborCanWalk(job.x,job.y,'deck')||
+        !Array.isArray(job.route)||job.route.some(p=>!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||!harborCanWalk(p.x,p.y,'deck'))))delete state.tinySearch;
+    const notes=harborNotes(state);
+    state.emptyHarborCrates=Array.isArray(state.emptyHarborCrates)?[...new Set(state.emptyHarborCrates)].filter(id=>HARBOR_CONTAINERS.some(c=>c.id===id)&&!notes.some(n=>n.crateId===id)):[];
     if(state.harborVersion!==1){state.harborRoom='deck';state.player={...HARBOR_START};state.harborVersion=1;}
     if(!['deck','cabin'].includes(state.harborRoom))state.harborRoom='deck';
     state.chestOpened=state.chestOpened===true||state.events.some(e=>e.type==='password-solved');
