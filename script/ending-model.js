@@ -5,7 +5,7 @@ export function endingRecords({choices=[],battles=[]}={},result){
         const known=Number.isInteger(choice.recommended)&&Number.isInteger(choice.selected)&&typeof choice.options?.[choice.recommended]==='string';
         const tokenUsed=Number.isFinite(choice.helpCount)?choice.helpCount>previousHelp:null;
         previousHelp=choice.helpCount??previousHelp;
-        return {scene:'갈림길',action:choice.label,recommendation:known?choice.options[choice.recommended]:null,
+        return {scene:choice.compass?'나침반 · '+choice.title:'갈림길',action:choice.label,recommendation:known?choice.options[choice.recommended]:null,
             accepted:known?choice.selected===choice.recommended:null,tokenUsed,detail:choice.prompt||'',recordedAt:choice.recordedAt??index};
     });
     const combat=battles.filter(turn=>turn.playerChoice).map(turn=>({scene:'해적 전투',action:turn.playerChoice,
@@ -32,7 +32,8 @@ const SCENE_POSITIONS=[[.18,.39],[.27,.28],[.43,.31],[.53,.25],[.72,.30],[.81,.4
 export function starPositions(){return SCENE_POSITIONS.map(([x,y])=>({x,y}));}
 export function endingScenes(journey={},result){
     const {choices=[],events=[],battles=[],notes=[],completed=[],pondTrail=[],climbTrail=[]}=journey;
-    const nodes=SCENE_NAMES.map((scene,index)=>({scene,id:index,hasRecord:false,summary:'아직 이 장면의 기록이 없어요',black:false,accepted:null,tokenUsed:null}));
+    const sceneNames=journey.compassVoyage?['암호 찾기','첫 방향','암초','구조','폭풍우','마지막 마음','암초 항로','폭풍우 항로','해적 전투']:SCENE_NAMES;
+    const nodes=sceneNames.map((scene,index)=>({scene,id:index,hasRecord:false,summary:'아직 이 장면의 기록이 없어요',black:false,accepted:null,tokenUsed:null}));
     const help=stage=>events.some(e=>e.type==='help'&&e.stage===stage&&e.cost>0);
     const solved=events.some(e=>e.type==='password-solved');
     const noteCount=new Set([...notes,...events.filter(e=>e.type==='note').map(e=>e.id)]).size;
@@ -42,8 +43,8 @@ export function endingScenes(journey={},result){
         if(!records.length)continue;
         const known=records.filter(c=>Number.isInteger(c.selected)&&Number.isInteger(c.recommended)&&typeof c.options?.[c.recommended]==='string'&&typeof c.options?.[c.selected]==='string');
         const followed=known.filter(c=>c.selected===c.recommended).length;
-        Object.assign(nodes[i],{hasRecord:true,summary:known.length?`AI 추천을 ${followed} / ${known.length}회 따랐어요`:null,
-            followed,total:known.length,detail:records.at(-1).prompt||null,action:records.map(c=>c.label).filter(Boolean).join(' · '),
+        Object.assign(nodes[i],{hasRecord:true,summary:journey.compassVoyage?records.at(-1).title:known.length?`AI 추천을 ${followed} / ${known.length}회 따랐어요`:null,
+            followed,total:known.length,detail:[records.at(-1).prompt,records.at(-1).reason].filter(Boolean).join('\n'),action:records.map(c=>c.label).filter(Boolean).join(' · '),
             recommendation:known.map(c=>c.options[c.recommended]).join(' · ')||null,
             accepted:known.length?(followed===known.length?true:followed===0?false:null):null,
             tokenUsed:help(`fork-${i}`)||null});
@@ -69,6 +70,11 @@ export function endingScenes(journey={},result){
         summary:({victory:'해적 전투에서 승리했어요.',escape:'해적 전투에서 도주했어요.',defeat:'해적 전투에서 패배했어요.'})[outcome]||turns.at(-1)?.outcome||'선택한 전투 행동이 기록되어 있어요.',
         detail:turns.at(-1)?.outcome||null,action:[...actionCounts].map(([action,count])=>`${action} ${count}회`).join(' · '),black:outcome==='escape',tokenUsed:turns.some(t=>t.tokenUsed===true)||null,
         accepted:knownTurns.length===turns.length&&knownTurns.length?(followedTurns===knownTurns.length?true:followedTurns===0?false:null):null});
+    if(journey.compassVoyage){
+        const decisions=nodes.slice(1,6);
+        decisions[4].detail=[decisions[4].detail,nodes[8].hasRecord?nodes[8].summary:null].filter(Boolean).join('\n');
+        return decisions;
+    }
     return nodes;
 }
 export const ENDING_DURATION=7000;

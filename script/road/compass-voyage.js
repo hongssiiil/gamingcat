@@ -1,0 +1,40 @@
+import { COMPASS_CHOICES } from './voyage-content.js';
+import { makeCompletedPath } from './journey.js';
+
+// Map geometry is independent of decisions. Never invent choices for unvisited scenes.
+export function startCompassVoyage(state) {
+    if(state.compassVoyage)return false;
+    state.compassVoyage=true;state.stage='map';state.choices=[];state.completedPaths=[];
+    for(let i=0;i<5;i++)state.completedPaths.push(makeCompletedPath({}, {selected:1,label:['암초','코코넛 해적','폭풍우','항구','별섬'][i]},i,270));
+    state.mapDistance=0;state.mapFurthest=0;state.supplies=3;state.voyageVisits=[];
+    return true;
+}
+export function recordCompassChoice(state,id,selected) {
+    const q=COMPASS_CHOICES.find(q=>q.id===id);
+    if(!q||!Number.isInteger(selected)||!q.options[selected])return false;
+    const index=COMPASS_CHOICES.indexOf(q),existing=state.choices.find(c=>c.compass===id);
+    if(!existing&&state.choices.length!==index)return false;
+    const record={scene:`fork-${index+1}`,compass:id,title:q.stars[selected],prompt:q.prompt,options:[...q.options],recommended:q.recommended,reason:q.reason,selected,label:q.options[selected],recordedAt:Date.now(),helpCount:state.events.filter(e=>e.type==='help').length};
+    // Returning from a cancelled obstacle changes its decision, without duplicating a star.
+    if(existing)state.choices[state.choices.indexOf(existing)]=record;else state.choices.push(record);
+    if(id==='first')state.firstStar=q.stars[selected];
+    if(id==='rescue'){
+        state.supplies=selected===1?1:3;
+        if(selected===0){
+            state.voyageVisits.push('구조 항구');
+            const path=state.completedPaths[2],start=path.points[0];
+            state.completedPaths=state.completedPaths.map((p,i)=>i===2?{...path,points:[start,[start[0]+90,100],[start[0]+220,100],...path.points.filter(([x])=>x>start[0]+260)]}:p);
+        }
+        state.events.push({type:'rescue-choice',choice:q.stars[selected],supplies:state.supplies,port:selected===0?'구조 항구':null});
+    }
+    return record;
+}
+export function finishVoyageBattle(state,result) {
+    if(!state.compassVoyage||!['victory','escape','defeat'].includes(result)||state.voyageResult)return false;
+    state.voyageResult=result;state.stage='map';
+    if(!state.completed.includes('battle'))state.completed.push('battle');
+    const last=state.completedPaths.at(-1),end={x:last.end.x+460,y:220};
+    state.completedPaths=state.completedPaths.map((p,i)=>i===4?{...p,points:[...p.points,[end.x,end.y]],end,label:'별섬'}:p);
+    state.events.push({type:'voyage-battle-result',result});
+    return true;
+}

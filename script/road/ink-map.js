@@ -488,7 +488,7 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         const geometry=reefGeometry(state),zoom=reefMode?(state.reef.zoomProgress??1):0;
         ctx.clearRect(0,0,W,H);paper();
         const title=reefMode?'나의 항해도 : '+reefTitle(state):'나의 항해도';
-        const instruction=reefMode||state.stage==='pond'?'':puzzleOpen?'장애물을 돌파하는 중':effect?'티니: 길이 이어졌어!':at?'[A][D] 이동 (막힘)':'[A][D] 이동';
+        const instruction=state.compassVoyage||reefMode||state.stage==='pond'?'':puzzleOpen?'장애물을 돌파하는 중':effect?'티니: 길이 이어졌어!':at?'[A][D] 이동 (막힘)':'[A][D] 이동';
         const instructionX=at||puzzleOpen?W*.29:W*.5;
         // Pixel sea-chart backdrop over the whole parchment; it fades out as
         // the map zooms into a reef.
@@ -504,7 +504,7 @@ export function createInkMap(canvas,{width=800,height=480}={}){
             dottedTrail([a,b],.34*(1-zoom),segment.from*scale,1,SAILING_BLUE);
         }
         if(reefMode&&state.reef.phase!=='zoom'){
-            if(state.reef.phase==='choice')for(const marker of reefChoiceMarkers(state,geometry)){
+            if(state.reef.phase==='choice'&&!state.compassVoyage)for(const marker of reefChoiceMarkers(state,geometry)){
                 reefWaterPath(state.reef.guideOrigin??geometry.entry,marker,project,marker.choice===reefRecommendation(state).choice);
             }
             const reveal=state.reef.surveySolved?1:(state.reef.rhythm?.reveal??0)/5;
@@ -531,6 +531,9 @@ export function createInkMap(canvas,{width=800,height=480}={}){
             ctx.save();ctx.globalAlpha=1;
             const landmark=landmarkBitmap(node);
             ctx.drawImage(landmark,Math.round(x)-56,Math.round(y)-107,112,104);ctx.restore();
+            if(state.compassVoyage&&node.index===4&&state.voyageResult){
+                text('✦',x,y-124,28,'#9c7636','normal','center');text('별섬',x,y+28,14,'#584528','normal','center');
+            }
             if(node.index===2){
                 const third=reefGeometry(state,{nodeId:3}),[ax,ay]=project({x:third.anchorage[0],y:third.anchorage[1]});
                 ctx.save();ctx.translate(ax,ay);ctx.scale(camera.sx,camera.sy);line(-15,0,15,0,'#6d5740',6);line(-13,-10,-13,10,'#6d5740',3);line(12,-10,12,10,'#6d5740',3);ctx.restore();
@@ -561,7 +564,7 @@ export function createInkMap(canvas,{width=800,height=480}={}){
             }
             ctx.globalAlpha=1;
         }
-        if(reefMode&&state.reef.phase==='choice'){
+        if(reefMode&&state.reef.phase==='choice'&&!state.compassVoyage){
             for(const marker of reefChoiceMarkers(state,geometry)){
                 const [x,y]=project(marker);reefPin(x,y);
                 text(reefChoiceLabel(state,marker.choice),x,y+10,12,'#493723','normal','center');
@@ -579,7 +582,7 @@ export function createInkMap(canvas,{width=800,height=480}={}){
             if(reefBanner.key===key&&['zoom','choice'].includes(state.reef.phase)&&motion.time-reefBanner.start<REEF_BANNER_SECONDS)dangerBanner(W/2,W<600?78:96,false,reefTitle(state));
         }
         if(reefMode&&state.reef.phase!=='zoom'){
-            text(state.reef.phase==='choice'?'[W][A][S][D] / 방향키로 물길 선택':'',W/2,447,12,'#6b5133','normal','center');
+            text(state.reef.phase==='choice'&&!state.compassVoyage?'[W][A][S][D] / 방향키로 물길 선택':'',W/2,447,12,'#6b5133','normal','center');
             return;
         }
         if(reefMode)return;
