@@ -1,0 +1,210 @@
+/* Compass voyage UI — 16-bit pixel style: hard 1–4px edges, stepped
+   shadows instead of blur, and stepped animation timing. */
+#Road #road-flow-dialog[data-voyage] { width:min(820px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; color:#e9d7ac; }
+#Road #road-flow-dialog[data-voyage]::backdrop { background:transparent; }
+#Road #road-flow-dialog[data-voyage="compass"]::backdrop { background:#060e15e0; }
+/* Dialogue prompt matches the opening cutscene: plain "Space / Enter ▼". */
+#Road #road-flow-dialog .voyage-dialogue .opening-next { min-height:44px; margin-top:8px; padding:8px 0 0 14px; border:0; border-image:none; border-radius:0; box-shadow:none; background:transparent; color:#6c512c; font:14px var(--game-font-body); translate:none; }
+#Road #road-flow-dialog .voyage-dialogue .opening-next span { display:inline-block; margin-left:12px; font-size:14px; }
+#Road #road-flow-dialog .voyage-dialogue .opening-next:hover { color:#382515; background:transparent; }
+#Road #road-flow-dialog .voyage-dialogue .opening-next:focus-visible { outline:2px solid #846137; outline-offset:4px; }
+#Road #road-flow-dialog[data-voyage="dialogue"] { margin:auto auto 5vh; }
+.voyage-dialogue.opening-dialogue { position:relative; left:auto; bottom:auto; transform:none; width:100%; max-height:none; }
+.voyage-compass { position:relative; width:240px; height:240px; margin:auto; image-rendering:pixelated; }
+.voyage-compass img { position:absolute; inset:0; width:100%; height:100%; image-rendering:pixelated; }
+.compass-needle { filter:drop-shadow(3px 3px 0 #1d120b88); }
+[data-voyage="dialogue"]>.voyage-compass { margin-bottom:24px; }
+[data-voyage="dialogue"] .compass-needle { animation:compass-discovery 2.2s linear infinite; }
+@keyframes compass-discovery { to { transform:rotate(360deg); } }
+.voyage-compass.is-arriving { animation:compass-arrive .45s cubic-bezier(.2,.9,.3,1.15) both; }
+/* Popups ease in instead of snapping: dialogue cards, the compass screen and the parchment windows. */
+#Road #road-flow-dialog[data-voyage][open]>:not(.compass-advice) { animation:popup-in .22s cubic-bezier(.2,.8,.3,1) both; }
+#Road #road-flow-dialog[data-voyage="compass"][open]>.compass-orbit { animation-duration:.3s; }
+#Road #road-modal[open] { animation:popup-in .2s cubic-bezier(.2,.8,.3,1) both; }
+@keyframes popup-in { from { opacity:0; translate:0 10px; } to { opacity:1; translate:0 0; } }
+@keyframes compass-arrive { from { opacity:0; transform:translateY(48px) scale(.5); } to { opacity:1; transform:none; } }
+
+/* Pixel panels: one stepped dark outline, flat fill. */
+.compass-banner,.compass-advice {
+    box-shadow:0 -4px 0 0 #1a1009,0 4px 0 0 #1a1009,-4px 0 0 0 #1a1009,4px 0 0 0 #1a1009;
+    border:0!important; border-radius:0!important;
+}
+
+/* Keep dialogue and popup reveals brief and understated. */
+.voyage-compass.is-arriving { animation:compass-arrive .12s ease-out both; }
+#Road #road-flow-dialog[data-voyage][open]>:not(.compass-advice) { animation:popup-in .12s ease-out both; }
+#Road #road-modal[open] { animation:popup-in .12s ease-out both; }
+.compass-advice { animation:advice-pop .12s ease-out both; }
+@keyframes popup-in { from { opacity:0; } to { opacity:1; } }
+@keyframes compass-arrive { from { opacity:0; } to { opacity:1; } }
+@keyframes advice-pop { from { opacity:0; } to { opacity:1; } }
+/* Buttons: flat colour, a single 2px dark pixel outline, a 2px drop that closes when pressed. */
+#Road #road-flow-dialog :is(.compass-confirm,.compass-retry,.compass-advice-ok) {
+    min-height:56px; margin:4px; padding:12px 34px; border:0; border-radius:0; border-image:none;
+    background:#e9cf8f; color:#2b2113; font:20px var(--game-font-body); cursor:pointer;
+    box-shadow:0 -2px 0 #1a1009,0 2px 0 #1a1009,-2px 0 0 #1a1009,2px 0 0 #1a1009,0 6px 0 #1a100966;
+}
+#Road #road-flow-dialog .compass-confirm { background:#3f5a63; color:#fff4d6; }
+#Road #road-flow-dialog :is(.compass-confirm,.compass-retry,.compass-advice-ok):hover { filter:brightness(1.1); }
+#Road #road-flow-dialog :is(.compass-confirm,.compass-retry,.compass-advice-ok):active { translate:0 2px; box-shadow:0 -2px 0 #1a1009,0 2px 0 #1a1009,-2px 0 0 #1a1009,2px 0 0 #1a1009; }
+#Road #road-flow-dialog :is(.compass-confirm,.compass-retry,.compass-advice-ok):focus-visible { outline:3px dashed #ffe7a0; outline-offset:5px; }
+
+/* No control hint on the harbor: hide the footer once it has nothing to say. */
+#Road.road-forest-scene .road-footer:not(:has(span:not(:empty))) { display:none; }
+
+/* Chest-open parchment window: the compass sits between title and button. */
+#Road #road-modal[data-layout="chest-open"] .road-chest-compass .voyage-compass { width:180px; height:180px; }
+#Road #road-modal[data-layout="chest-open"] .road-chest-compass .compass-needle { animation:compass-discovery 2.2s linear infinite; }
+
+/* Compass choice: question on top, stars around the compass, Tiny below. */
+#Road #road-flow-dialog[data-voyage="compass"][open] { display:flex; flex-direction:column; justify-content:center; gap:14px; width:min(860px,calc(100vw - 24px)); height:calc(100dvh - 24px); max-height:none; margin:auto; padding:8px 8px 0; background:transparent; border:0; box-shadow:none; overflow:hidden; }
+.compass-banner { flex:none; align-self:center; width:min(800px,calc(100% - 8px)); margin:4px; padding:12px 22px 14px; box-sizing:border-box; background:#ead9b0; color:#3f3224; text-align:center; }
+.compass-question { margin:0; color:#2b2113; font:400 clamp(20px,2.8vw,28px)/1.4 var(--game-font-emphasis,var(--game-font-body)); word-break:keep-all; text-wrap:balance; }
+.compass-orbit { position:relative; flex:none; width:100%; height:380px; max-width:720px; margin:0 auto; }
+.compass-orbit .voyage-compass { position:absolute; width:210px; height:210px; bottom:0; left:50%; transform:translateX(-50%); }
+/* Each star is anchored at its icon's centre; the words sit under it, no boxes. */
+.compass-star { --hi:#e6cd8e; position:absolute; display:grid; justify-items:center; gap:2px; width:220px; padding:0 4px 4px; background:transparent; color:#f1e4c4; cursor:pointer; font:17px/1.45 var(--game-font-body); transform:translate(-50%,-25px); }
+#Road #road-flow-dialog .compass-star { border:0; border-image:none; border-radius:0; box-shadow:none; background:transparent; }
+.compass-star:nth-of-type(1) { left:calc(50% - 235px); top:calc(100% - 205px); }
+.compass-star:nth-of-type(2) { left:50%; top:calc(100% - 325px); }
+.compass-star:nth-of-type(3) { left:calc(50% + 235px); top:calc(100% - 205px); }
+.compass-star-icon { display:block; width:99px; height:99px; margin:-25px 0 -22px; background:no-repeat 0 0 / 200% 100%; image-rendering:pixelated; animation:star-frames var(--twinkle,2.4s) steps(1) infinite; pointer-events:none; }
+@keyframes star-frames { 0% { background-position:0 0; } 50% { background-position:100% 0; } }
+.compass-star-name { position:relative; color:var(--hi); font:400 24px/1.3 var(--game-font-emphasis,var(--game-font-body)); letter-spacing:.08em; text-shadow:2px 2px 0 #000,-2px 0 0 #000,0 -2px 0 #000; }
+.compass-option { max-width:210px; color:#efe4c8; font-size:16px; line-height:1.5; word-break:keep-all; text-shadow:2px 2px 0 #000; }
+.compass-star:hover .compass-star-name { translate:0 -2px; }
+.compass-star[aria-pressed="true"] .compass-star-icon { animation-duration:calc(var(--twinkle,2.4s) / 2); }
+.compass-star[aria-pressed="true"] .compass-star-name::before,.compass-star[aria-pressed="true"] .compass-star-name::after { content:'▶'; position:absolute; top:3px; left:-24px; font-size:16px; }
+.compass-star[aria-pressed="true"] .compass-star-name::after { content:'◀'; left:auto; right:-24px; }
+.compass-star[aria-pressed="true"] .compass-option { color:#fff7e0; }
+.compass-star:focus-visible { outline:3px dashed var(--hi); outline-offset:4px; }
+.compass-star[data-theme="blaze"] { --hi:#e8a77a; --twinkle:2s; }
+.compass-star[data-theme="hearth"] { --hi:#e6cd8e; --twinkle:3s; }
+.compass-star[data-theme="wind"] { --hi:#a9d4e0; --twinkle:2.2s; }
+.compass-star[data-theme="thread"] { --hi:#e0d4a2; --twinkle:2.6s; }
+.compass-star[data-theme="tide"] { --hi:#a8d0c2; --twinkle:3.2s; }
+.compass-star[data-theme="current"] { --hi:#a4bde0; --twinkle:2.2s; }
+.compass-star[data-theme="kin"] { --hi:#e0b7a8; --twinkle:2.8s; }
+.compass-star[data-theme="sprout"] { --hi:#bcd7a0; --twinkle:2.8s; }
+.compass-star[data-theme="shift"] { --hi:#c0b4e0; --twinkle:2.4s; }
+.compass-star[data-theme="mist"] { --hi:#bac5ce; --twinkle:3.6s; }
+.compass-paw { display:inline-block; position:relative; width:12px; height:8px; margin:5px 6px 0 2px; background:currentColor; }
+.compass-paw::before { content:''; position:absolute; width:3px; height:3px; left:-2px; top:-5px; background:currentColor; box-shadow:5px -2px currentColor,9px -2px currentColor,13px 0 currentColor; }
+
+/* Only the three buttons under the compass. */
+.compass-actions { flex:none; display:flex; justify-content:center; flex-wrap:wrap; gap:18px; padding:0; }
+.compass-actions[hidden],.compass-banner[hidden] { display:none; }
+.compass-actions [hidden] { display:none; }
+.compass-retry { background:#d9c393; }
+/* Opening lines are spoken under the compass before the question appears. */
+#Road #road-flow-dialog[data-intro] .voyage-dialogue { position:absolute; left:8px; right:8px; bottom:10px; width:auto; }
+#Road #road-flow-dialog[data-intro] .compass-actions { visibility:hidden; }
+#Road #road-flow-dialog[data-intro] .compass-star { pointer-events:none; }
+/* Before Tiny asks, the stars shine without any words. */
+#Road #road-flow-dialog[data-intro] .compass-star :is(.compass-star-name,.compass-option,.compass-tiny) { visibility:hidden; }
+#Road #road-flow-dialog[data-intro] .compass-banner { visibility:hidden; }
+.voyage-dialogue[hidden] { display:none!important; }
+.compass-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+
+/* Tiny sits on the star she recommends and hops when the needle points at it. */
+.compass-tiny { position:absolute; left:50%; top:-44px; width:56px; height:56px; translate:-50% 0; image-rendering:pixelated; filter:drop-shadow(2px 0 0 #f3e6c4) drop-shadow(-2px 0 0 #f3e6c4) drop-shadow(0 2px 0 #f3e6c4) drop-shadow(0 -2px 0 #f3e6c4); pointer-events:none; z-index:1; }
+/* One short hop each time the needle reaches her star; it always lands. */
+.compass-star[data-tiny="hop"] .compass-tiny { animation:tiny-hop .32s cubic-bezier(.3,.7,.4,1) both; }
+@keyframes tiny-hop { 0% { translate:-50% 0; } 45% { translate:-50% -10px; } 100% { translate:-50% 0; } }
+
+/* Tiny's recommendation: her face beside the star, the reason below, then 확인. */
+.compass-advice { position:absolute; left:50%; top:46%; z-index:5; display:grid; justify-items:center; gap:12px; width:min(460px,calc(100% - 40px)); padding:18px 22px 16px; background:#ead9b0; color:#2b2113; text-align:center; transform:translate(-50%,-50%); animation:advice-pop .26s cubic-bezier(.2,.9,.3,1.2) both; }
+.compass-advice[hidden] { display:none; }
+.compass-advice-head { display:flex; align-items:center; gap:14px; }
+.compass-advice-face { width:64px; height:64px; padding:4px; background:#c6aa7c; image-rendering:pixelated; box-shadow:0 -3px 0 #80613c,0 3px 0 #80613c,-3px 0 0 #80613c,3px 0 0 #80613c,inset 2px 2px #e9d3a4; }
+.compass-advice-pick { display:grid; justify-items:start; gap:2px; }
+.compass-advice-kicker { margin:0; color:#2f6a7a; font:15px var(--game-font-body); }
+.compass-advice-name { display:flex; align-items:center; gap:4px; margin:0; }
+.compass-advice-pick .compass-star-icon { width:66px; height:66px; margin:-14px -10px; }
+.compass-advice-star { font:400 28px var(--game-font-emphasis,var(--game-font-body)); color:#2b2113; }
+.compass-advice-reason { margin:0; color:#3f3224; font:16px/1.65 var(--game-font-body); word-break:keep-all; text-align:left; }
+@keyframes advice-pop { from { opacity:0; transform:translate(-50%,-50%) scale(.5); } to { opacity:1; transform:translate(-50%,-50%); } }
+[data-advice="open"]>:not(.compass-advice) { filter:brightness(.4) saturate(.6); pointer-events:none; }
+
+/* Sailing lesson: lighter dimming so the ship stays visible while practising. */
+#Road .harbor-guide.is-sail .harbor-guide-marker { box-shadow:0 0 0 4px #8b6c38,0 0 0 9999px #040c1955; }
+#Road .harbor-guide.is-sail .harbor-guide-card { width:min(380px,calc(100vw - 32px)); }
+
+/* ---------- Helm on the chart: a wooden control box with brass fittings ---------- */
+#Road .road-explore-map[data-voyage="true"] .road-explore-move { display:none; }
+#Road:is([data-stage="reef"],[data-stage="pond"],[data-stage="climb"]) .voyage-helm { display:none!important; }
+#Road .road-ink-map .voyage-helm {
+    position:absolute; right:3.5%; bottom:3.5%; z-index:4; display:flex; align-items:center; gap:18px; padding:12px 16px;
+    background:#5a3a22; color:#f1dfb4; font:12px var(--game-font-body);
+    background-image:repeating-linear-gradient(0deg,#0000 0 6px,#4c3019 6px 8px);
+    box-shadow:0 -4px 0 #1e120a,0 4px 0 #1e120a,-4px 0 0 #1e120a,4px 0 0 #1e120a,inset 0 4px 0 #7d5634,inset 0 -4px 0 #3a2414,inset 4px 0 0 #6b4829,inset -4px 0 0 #3a2414,6px 6px 0 4px #0005;
+}
+#Road .road-ink-map .voyage-helm[data-ready="false"] { filter:saturate(.5) brightness(.8); }
+#Road .road-ink-map .voyage-helm button { border:0; border-radius:0; box-shadow:none; background:transparent; font:inherit; min-height:0; padding:0; }
+#Road .road-ink-map .voyage-helm :is(button,[tabindex="0"]):focus-visible { outline:3px dashed #ffe7a0; outline-offset:4px; }
+
+/* Speed lever: a brass knob in a dark slot, three notches; up is faster. */
+.helm-lever { display:flex; align-items:stretch; gap:8px; outline:none; }
+.helm-slot { position:relative; width:22px; height:66px; background:#1e120a; cursor:ns-resize; touch-action:none; box-shadow:inset 0 2px 0 #000,inset 2px 0 0 #000,inset 0 -2px 0 #7d5634,inset -2px 0 0 #7d5634; }
+.helm-slot::before { content:''; position:absolute; left:9px; top:6px; bottom:6px; width:4px; background:#3a2414; }
+.helm-lever-knob { position:absolute; left:-5px; top:0; width:32px; height:22px; background:#c9a04a; box-shadow:inset 0 4px 0 #f2d78e,inset 0 -4px 0 #7a5a22,0 -2px 0 #1e120a,0 2px 0 #1e120a,-2px 0 0 #1e120a,2px 0 0 #1e120a; transition:top .12s ease-out; pointer-events:none; }
+.helm-lever-knob::after { content:''; position:absolute; left:6px; top:9px; width:20px; height:3px; background:#7a5a22; }
+.helm-lever-knob[data-gear="3"] { top:0; }
+.helm-lever-knob[data-gear="2"] { top:22px; }
+.helm-lever-knob[data-gear="1"] { top:44px; }
+.helm-notches { display:grid; grid-auto-rows:22px; }
+#Road .road-ink-map .voyage-helm .helm-notch { display:flex; align-items:center; gap:4px; color:#b8946a; font-size:13px; cursor:pointer; white-space:nowrap; text-shadow:1px 1px 0 #1e120a; }
+#Road .road-ink-map .voyage-helm .helm-notch::before { content:''; width:6px; height:2px; background:#8a6640; }
+#Road .road-ink-map .voyage-helm .helm-notch[aria-current="true"] { color:#ffe7a0; }
+#Road .road-ink-map .voyage-helm .helm-notch[aria-current="true"]::before { content:'◀'; width:auto; height:auto; background:none; font-size:9px; }
+#Road .road-ink-map .voyage-helm .helm-notch:disabled { cursor:default; }
+
+/* Arcade joystick seen from above: the ball snaps to eight directions. */
+.helm-stick { position:relative; width:84px; height:84px; cursor:grab; touch-action:none; outline:none; }
+.helm-stick[data-grab="true"] { cursor:grabbing; }
+.helm-stick-base { position:absolute; inset:0; background:#2a1a0e; clip-path:polygon(25% 0,75% 0,75% 6%,88% 6%,88% 12%,94% 12%,94% 25%,100% 25%,100% 75%,94% 75%,94% 88%,88% 88%,88% 94%,75% 94%,75% 100%,25% 100%,25% 94%,12% 94%,12% 88%,6% 88%,6% 75%,0 75%,0 25%,6% 25%,6% 12%,12% 12%,12% 6%,25% 6%); box-shadow:inset 0 4px 0 #c9a04a,inset 0 -4px 0 #7a5a22,inset 4px 0 0 #b08a3c,inset -4px 0 0 #7a5a22; }
+/* the square gate the stick moves in */
+.helm-stick-gate { position:absolute; left:22px; top:22px; width:40px; height:40px; background:#120a05; box-shadow:inset 0 2px 0 #000,inset 2px 0 0 #000; }
+.helm-stick-shaft { position:absolute; left:38px; top:38px; width:8px; height:8px; background:#3a3a3a; }
+.helm-stick-ball { --sx:0px; --sy:0px; position:absolute; left:26px; top:26px; width:32px; height:32px; background:#b8432f; translate:var(--sx) var(--sy); transition:translate .07s ease-out; clip-path:polygon(25% 0,75% 0,75% 12%,88% 12%,88% 25%,100% 25%,100% 75%,88% 75%,88% 88%,75% 88%,75% 100%,25% 100%,25% 88%,12% 88%,12% 75%,0 75%,0 25%,12% 25%,12% 12%,25% 12%); box-shadow:inset 6px 6px 0 #e07a5a,inset -6px -6px 0 #6e2116; pointer-events:none; }
+.helm-stick-ball::after { content:''; position:absolute; left:8px; top:8px; width:4px; height:4px; background:#ffd9c4; }
+@media(max-width:600px) {
+ #Road .road-ink-map .voyage-helm { right:2%; bottom:2%; gap:10px; padding:8px 10px; transform:scale(.72); transform-origin:100% 100%; }
+}
+.voyage-supplies { position:absolute; top:35px; right:38px; color:#5c492e; font:12px var(--game-font-body); }
+
+@media(prefers-reduced-motion:reduce) {
+ [data-voyage="dialogue"] .compass-needle,.compass-star-icon,.compass-tiny,#Road #road-flow-dialog[data-voyage][open]>*,#Road #road-modal[open],.voyage-compass.is-arriving,.compass-advice { animation:none!important; }
+}
+@media(max-width:600px) {
+ #Road #road-flow-dialog[data-voyage="compass"][open] { gap:6px; padding:4px 4px 0; }
+ .compass-banner { padding:8px 10px; }
+ .compass-orbit { height:280px; }
+ .compass-orbit .voyage-compass { width:140px; height:140px; }
+ .compass-star { width:110px; transform:translate(-50%,-17px); }
+ .compass-star:nth-of-type(1) { left:calc(50% - 118px); top:calc(100% - 145px); }
+ .compass-star:nth-of-type(2) { top:calc(100% - 222px); }
+ .compass-star:nth-of-type(3) { left:calc(50% + 118px); top:calc(100% - 145px); }
+ .compass-star-icon { width:66px; height:66px; margin:-17px 0 -15px; }
+ .compass-star-name { font-size:18px; }
+ .compass-option { display:none; }
+ .compass-advice-reason { font-size:13px; }
+ .voyage-dialogue.opening-dialogue { padding:12px 8px; min-height:120px; grid-template-columns:48px minmax(0,1fr); }
+ .voyage-dialogue .opening-portrait-frame { width:48px; height:48px; }
+ .voyage-dialogue .opening-line { font-size:16px; }
+ .voyage-compass { width:175px; height:175px; }
+}
+
+#Road #road-flow-dialog[data-voyage="dialogue"][open]:not(:modal) {
+    position:fixed; z-index:2300; inset:auto 0 max(12px,env(safe-area-inset-bottom)); margin:0 auto;
+    width:min(820px,calc(100vw - 32px)); max-height:38dvh;
+    overflow:auto; pointer-events:auto;
+}
+#Road #road-flow-dialog[data-voyage="dialogue"][open]:not(:modal) button { pointer-events:auto; }
+#Road #road-flow-dialog[data-voyage="dialogue"] .voyage-dialogue {
+    box-sizing:border-box; min-width:0;
+}
+/* Sailing continues behind the dialogue; its controls return when it closes. */
+#Road:has(#road-flow-dialog[data-voyage="dialogue"][open]:not(:modal)) :is(.voyage-helm,#road-help) {
+    visibility:hidden; pointer-events:none;
+}

@@ -1,8 +1,9 @@
+import { typeText } from '../script/road/typewriter.js';
 // The opening uses the approved harbor artwork, without the preview page UI.
 export function playHarborOpening() {
 return new Promise(resolve => {
 const W=1672,H=941;
-const names=["01-sky-sea-base","02-cloud-bank","03-distant-island","04-wooden-pier","06-lantern","07-guiding-star","08-water-glints","10-cat-original","15-pier-approved","16-pier-gray-trim"];
+const names=["01-sky-sea-base","02-cloud-bank","03-distant-island","04-wooden-pier","07-guiding-star","08-water-glints","10-cat-original","15-pier-approved","16-pier-gray-trim"];
 const dialog=document.createElement('dialog');
 dialog.id='harbor-opening';
 dialog.setAttribute('aria-label','별섬으로 향하는 여정의 시작');
@@ -26,17 +27,56 @@ const next=dialog.querySelector('.opening-next');
 const images={};
 let ready=false,finished=false,lineIndex=-1;
 const lines=[
- {speaker:'플레이어', portrait:'player/player_status_icon.png', text:'아버지는 항해를 마치면, 자기가 고른 길이 별자리가 된다고 했어.'},
- {speaker:'티니', portrait:'cat/cat_front.png', text:'내가 함께한 항해에서도 그랬어. 같은 역경 앞에서 한 사람은 돌아섰고, 다른 사람은 맞서 나아갔지.'},
- {speaker:'플레이어', portrait:'player/player_status_icon.png', text:'어느 쪽이 맞았어?'},
- {speaker:'티니', portrait:'cat/cat_front.png', text:'사람마다 소중히 여기는 게 달라. 그래서 같은 상황에서도 고른 길이 달랐고, 그 선택들이 모여 각자의 별자리가 됐어.'},
- {speaker:'플레이어', portrait:'player/player_status_icon.png', text:'내가 무엇을 소중히 여기는지도 별자리에 남겠네.'},
- {speaker:'티니', portrait:'cat/cat_front.png', text:'응. 나는 지난 항해의 기록과 지금 바다를 살펴 길을 권할게. 어떤 길을 택할지는 네가 정해.'},
- {speaker:'플레이어', portrait:'player/player_status_icon.png', text:'좋아. 이번 항해는 내 선택으로 만들어가자.'},
- {speaker:'티니', portrait:'cat/cat_front.png', text:'그래. 네 항해니까.'},
- {speaker:'플레이어', portrait:'player/player_status_icon.png', text:'나침반이 없어.'},
- {speaker:'티니', portrait:'cat/cat_front.png', text:'나침반은 배의 보물상자에 있을거야. 상자가 잠겨 있으니, 주변 쪽지에서 암호를 찾아보자.'},
- {speaker:'플레이어', portrait:'player/player_status_icon.png', text:'좋아. 쪽지를 찾아 나침반을 꺼내자.'}
+ {
+  "speaker": "플레이어",
+  "portrait": "player/player_status_icon.png",
+  "text": "아버지는 항해를 마치면, 자기가 고른 길이 별자리가 된다고 했어."
+ },
+ {
+  "speaker": "티니",
+  "portrait": "cat/cat_front.png",
+  "text": "별섬에서는 지나온 항로를 별자리로 볼 수 있대. 아버지도 그곳에 다녀오셨나 봐."
+ },
+ {
+  "speaker": "플레이어",
+  "portrait": "player/player_status_icon.png",
+  "text": "내 별자리는 어떤 모습일까?"
+ },
+ {
+  "speaker": "티니",
+  "portrait": "cat/cat_front.png",
+  "text": "아직은 모르지. 어디서 멈추고, 어느 쪽으로 돌아갈지에 따라 달라질 테니까."
+ },
+ {
+  "speaker": "플레이어",
+  "portrait": "player/player_status_icon.png",
+  "text": "처음 나가는 바다라 항해를 잘 할 수 있을지 모르겠어…"
+ },
+ {
+  "speaker": "티니",
+  "portrait": "cat/cat_front.png",
+  "text": "내가 함께 갈게. 혼자 나가는 바다는 아니니까."
+ },
+ {
+  "speaker": "플레이어",
+  "portrait": "player/player_status_icon.png",
+  "text": "바닷길을 잘 아는 네가 있어서 다행이야."
+ },
+ {
+  "speaker": "티니",
+  "portrait": "cat/cat_front.png",
+  "text": "지난 기록을 좀 알 뿐이야. 바다엔 기록에 없는 일도 생기고, 내가 좋다고 생각한 길이 네 마음에도 들지는 모르지."
+ },
+ {
+  "speaker": "플레이어",
+  "portrait": "player/player_status_icon.png",
+  "text": "그럼 가면서 같이 생각해보자. 우선 출항하려면 나침반이 필요하겠지?"
+ },
+ {
+  "speaker": "티니",
+  "portrait": "cat/cat_front.png",
+  "text": "배의 보물상자에 있을 거야. 상자가 잠겨 있으니 주변 쪽지에서 암호를 찾아보자."
+ }
 ];
 function showLine(index){
  const current=lines[index];
@@ -45,7 +85,7 @@ function showLine(index){
  portrait.alt=current.speaker;
  portraitFrame.dataset.speaker=current.speaker;
  speaker.textContent=current.speaker;
- line.textContent=current.text;
+ typeText(line,current.text);
  dialogue.hidden=false;
  next.focus({preventScroll:true});
 }
@@ -72,7 +112,9 @@ function drawCat(){
  ctx.drawImage(images['10-cat-original'],0,0);ctx.restore();
 }
 function drawPair(){
- ctx.save();ctx.translate(0,342);ctx.scale(1000/1672,600/941);
+ // Bring the seated pair above the lower dialogue panel. The tighter crop
+ // lets the player and Tiny remain visible together while keeping the pier.
+ ctx.save();ctx.translate(0,220);ctx.scale(1200/1672,700/941);
  ctx.drawImage(images['04-wooden-pier'],0,0,1672,941);
  // Preserve the user's selected seated pose; remove only the illustrated cat and moving cloth.
  ctx.save();ctx.beginPath();ctx.rect(0,0,1672,941);path(cape);path(replacedCat);ctx.clip('evenodd');
@@ -97,10 +139,6 @@ function draw(){
  ctx.save();ctx.translate(0,1228);ctx.scale(1,-.63);sprite('03-distant-island',[65,215,2050,285],900,526,640,89,.16);ctx.restore();
  sprite('08-water-glints',[0,320,1672,500],0,625,1700,300,.13);
  drawPair();
- // Lantern stays behind the seated pair, on the open part of the planks.
- glow(455,728,70,28,.18);
- ctx.save();ctx.filter='brightness(.94)';sprite('06-lantern',[225,110,640,1230],439,670,27,52);ctx.restore();
- glow(452,705,43,50,.15);
  ctx.restore();
 }
 

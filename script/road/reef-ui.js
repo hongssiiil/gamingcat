@@ -2,7 +2,7 @@ import { REEF_CHOICES, reefRecommendation,reefTitle,reefSolvedLine } from './ree
 import {SURVEY_NOTES,NOTE_SYMBOLS,RHYTHM_LEAD_IN,noteTime} from './reef-rhythm.js';
 
 const node=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls;if(text)n.textContent=text;return n;};
-export function reefPanel(state,{back}){
+export function reefPanel(state,{back,note=()=>{}}){
     const panel=node('section','road-reef-panel');panel.dataset.phase=state.reef.phase;panel.setAttribute('aria-label',reefTitle(state)+' 선택');
     const button=(label,fn,cls='')=>{const b=node('button',cls,label);b.type='button';b.addEventListener('click',fn);return b;};
     if(['zoom','zoomOut'].includes(state.reef.phase)){panel.hidden=true;return panel;}
@@ -20,6 +20,19 @@ export function reefPanel(state,{back}){
             SURVEY_NOTES.forEach(direction=>track.append(node('span','road-reef-note',NOTE_SYMBOLS[direction])));
             const feedback=node('div','road-reef-feedback');feedback.setAttribute('role','status');
             panel.append(track,feedback);
+            const controls=node('div','road-reef-pad');controls.setAttribute('role','group');controls.setAttribute('aria-label','해류 방향 입력');
+            for(const [direction,label] of [['left','왼쪽'],['up','위'],['down','아래'],['right','오른쪽']]){
+                const key=button(NOTE_SYMBOLS[direction],event=>{if(event.detail===0)note(direction);},'road-reef-pad-key');
+                key.dataset.direction=direction;key.setAttribute('aria-label',label+' 방향 입력');
+                key.addEventListener('pointerdown',event=>{
+                    if(event.button!==0)return;
+                    event.preventDefault();key.setPointerCapture(event.pointerId);key.classList.add('is-pressed');note(direction);
+                });
+                for(const event of ['pointerup','pointercancel','lostpointercapture'])key.addEventListener(event,()=>key.classList.remove('is-pressed'));
+                key.addEventListener('keydown',event=>{if(event.repeat&&['Enter',' '].includes(event.key))event.preventDefault();});
+                controls.append(key);
+            }
+            panel.append(controls);
             const cancel=button('↩',back,'road-reef-back');cancel.setAttribute('aria-label','항로 선택으로 돌아가기');panel.append(cancel);
         }
     }

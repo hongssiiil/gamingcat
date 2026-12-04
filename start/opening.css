@@ -66,6 +66,8 @@ body:has(#harbor-opening[open]) #music-controls { visibility: hidden; pointer-ev
     font-family:var(--game-font-body,monospace);
     image-rendering:pixelated;
 }
+.opening-dialogue:not([hidden]) { animation:opening-dialogue-in .12s ease-out both; }
+@keyframes opening-dialogue-in { from { opacity:0; } to { opacity:1; } }
 .opening-portrait-frame {
     position:relative;
     overflow:hidden;

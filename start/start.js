@@ -25,6 +25,12 @@ launch.addEventListener('click', async () => {
     }
 });
 
+// "Click to start": a click anywhere on the title screen starts the game.
+document.querySelector('#Start').addEventListener('click', event => {
+    if (event.target.closest('button, a, #music-controls')) return;
+    launch.click();
+});
+
 document.addEventListener('journey-restarted', () => {
     launch.disabled = false;
     document.body.classList.remove('game-started');

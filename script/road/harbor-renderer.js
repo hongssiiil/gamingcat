@@ -1,5 +1,5 @@
 import { DECK_ASSETS, CABIN_ASSETS } from './harbor-assets.js';
-import { HARBOR_SIZE, harborNotes, CRATES, BARRELS, LAMPS, FURNITURE } from './harbor-layout.js';
+import { HARBOR_SIZE, harborNotes, CRATES, BARRELS, LAMPS, FURNITURE, CABIN_EASTER_EGGS } from './harbor-layout.js';
 
 const images=new Map();
 function load(room,asset){
@@ -54,6 +54,10 @@ export function createHarborScene(world,state,onError){
             ctx.fillStyle='#000';ctx.fillRect(0,0,width,height);stamp(ctx,0,60,10,880,1760,true);
             FURNITURE.forEach(([i,x,y,w,h])=>prop(i,x,y,w,h,i===7?839:y+h));
             glow(746,701,185);
+            for(const note of CABIN_EASTER_EGGS){
+                if(note.id==='cabin-desk-note'||state.events.some(e=>e.type==='cabin-easter-egg'&&e.id===note.id))
+                    prop(12,...note.paper,note.foundDepth);
+            }
         }
         for(const note of harborNotes(state).filter(n=>n.room===room&&state.notes.includes(n.id))){
             // Draw nothing until the player confirms the discovered note.

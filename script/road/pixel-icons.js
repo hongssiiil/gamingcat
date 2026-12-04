@@ -14,6 +14,29 @@ export function pixelIcon(name, label = '') {
     svg.setAttribute('shape-rendering','crispEdges');
     svg.setAttribute('class','road-pixel-icon');
     if(label){svg.setAttribute('role','img');svg.setAttribute('aria-label',label);}else svg.setAttribute('aria-hidden','true');
+    if(name==='cat-fur'||name==='cat-claw'){
+        const rows=name==='cat-fur'?[
+            '................','................','......ss........','...ssshhss......',
+            '..shlllhhhss....','..sllllllhhhs...','.shllllllhhhhs..','.slllllllhhhhhs.',
+            '..slllllllhhhhs.','.shhlllllllhhs..','.shhhllllllls...','..shhhlllllls...',
+            '...sshhllhss....','.....sssss......','................','................'
+        ]:[
+            '................','...........ss...','..........shs...','.........shhs...',
+            '........shlhs...','.......shllhs...','......shllhs....','.....shlllhs....',
+            '....shlllhs.....','...shlllss......','...shhss........','....ss..........',
+            '................','................','................','................'
+        ];
+        const palette=name==='cat-fur'
+            ?{s:'#9299a1',h:'#c5cbd1',l:'#fffefd'}
+            :{s:'#665344',h:'#c2ac87',l:'#fff0c9'};
+        rows.forEach((row,y)=>Array.from(row).forEach((cell,x)=>{
+            if(!palette[cell])return;
+            const r=document.createElementNS(svg.namespaceURI,'rect');
+            for(const [key,value] of Object.entries({x,y,width:1,height:1,fill:palette[cell]}))r.setAttribute(key,value);
+            svg.append(r);
+        }));
+        return svg;
+    }
     if(name==='chart'){
         svg.setAttribute('viewBox','0 0 24 24');
         for(const [fill,d] of [

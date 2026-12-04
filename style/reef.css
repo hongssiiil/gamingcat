@@ -50,3 +50,21 @@
     #Road[data-stage="reef"] #road-interact { display:none; }
 }
 @media(prefers-reduced-motion:reduce) { #Road .road-reef-target,#Road .road-reef-rhythm::before,#Road .road-reef-rhythm::after { animation:none!important; transition:none; } }
+
+/* Touch rhythm keys: square pixel caps, with one hit per press. */
+#Road .road-reef-pad { display:grid; grid-template-columns:repeat(4,minmax(48px,64px)); justify-content:center; gap:10px; margin:10px 42px 8px 0; }
+#Road .road-reef-panel .road-reef-pad-key {
+    min-width:48px; min-height:52px; padding:4px; border:3px solid #284955;
+    border-radius:0; background:#f0ddb3; color:#24485a; font:26px/1 var(--game-font-body);
+    text-shadow:none; box-shadow:inset 3px 3px #fff5da,inset -3px -3px #c6aa79,0 4px #284955;
+    touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+}
+#Road .road-reef-panel .road-reef-pad-key:is(:active,.is-pressed) { translate:0 3px; background:#9cc6c8; box-shadow:inset 2px 2px #6e9ea7,0 1px #284955; }
+#Road .road-reef-panel .road-reef-back { bottom:10px; min-height:48px; }
+@media(pointer:coarse) {
+    #Road[data-stage="reef"][data-reef-phase="survey"] .road-controls { display:none; }
+}
+@media(max-width:600px) {
+    #Road .road-reef-pad { grid-template-columns:repeat(4,minmax(44px,1fr)); gap:7px; margin:8px 40px 6px 0; }
+    #Road .road-reef-panel .road-reef-pad-key { min-width:44px; min-height:48px; font-size:24px; }
+}

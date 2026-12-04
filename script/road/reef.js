@@ -19,6 +19,7 @@ const STORM_RECOMMENDATIONS = {
     discovery:'폭풍우 가장자리의 해류를 타면 숨겨진 물길을 찾을 수 있을 거야.'
 };
 export const reefRecommendation=state=>{
+    if(state.compassVoyage)return reefNodeId(state)===3?{choice:'channel',text:'파도가 잠깐씩 잦아드는 틈이 보여. 나는 그쪽으로 돌파하는 게 좋겠어.'}:{choice:'north',text:'나는 우회를 권할게. 바깥 물길은 지난 기록에서 확인할 수 있어.'};
     const criterion=REEF_RECOMMENDATIONS[state.voyageCriterion]?state.voyageCriterion:'safety';
     const recommendation=REEF_RECOMMENDATIONS[criterion];
     return reefNodeId(state)===3?{...recommendation,text:STORM_RECOMMENDATIONS[criterion]}:recommendation;
@@ -28,6 +29,7 @@ export const objectParticle=word=>{const code=word.charCodeAt(word.length-1)-0xa
 // Tini's line once the chosen way through is underway or solved.
 export function reefSolvedLine(state,choice=state.reef?.choice){
     const title=reefTitle(state);
+    if(state.compassVoyage)return choice==='north'&&reefNodeId(state)===3?'배를 정비했어. 이제 항구로 가자.':`${reefChoiceLabel(state,choice)} 항로를 지났어.`;
     if(choice==='north')return `북쪽 우회로 ${title}${objectParticle(title)} 해결했어!`;
     const label=reefChoiceLabel(state,choice);
     return label?`${label}${objectParticle(label)} 해결했어!`:'';
@@ -38,7 +40,7 @@ export const REEF_ROCKS=[[-27,-32,19,27],[3,-45,23,31],[-2,53,24,25],[40,48,16,2
 export const reefNodeId=state=>state.reef?.nodeId===3?3:1;
 export const reefKind=state=>reefNodeId(state)===3?'climb':'pond';
 export const reefTitle=state=>reefNodeId(state)===3?'폭풍우':'암초 해협';
-export const reefChoiceLabel=(state,choice)=>(reefNodeId(state)===3&&STORM_LABELS[choice])||REEF_CHOICES[choice]?.label;
+export const reefChoiceLabel=(state,choice)=>state.compassVoyage?(reefNodeId(state)===3?{north:'정박',channel:'돌파',survey:'해류'}:{north:'우회',channel:'통과',survey:'해류'})[choice]:(reefNodeId(state)===3&&STORM_LABELS[choice])||REEF_CHOICES[choice]?.label;
 const markerIndices={north:2,channel:1,survey:2};
 const phases=['zoom','choice','survey','channel','sailing','zoomOut','complete'];
 const initialReef=()=>({phase:'choice',choice:null,progress:0,inspected:[],surveySolved:false});

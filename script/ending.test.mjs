@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {endingScenes,SCENE_NAMES,starPositions,endingAnimation,ENDING_DURATION} from './ending-model.js';
+import {endingScenes,SCENE_NAMES,starPositions,scatteredPositions,endingAnimation,ENDING_DURATION} from './ending-model.js';
 
 test('the second passage records its own choice without overwriting the first puzzle record',()=>{
     const nodes=endingScenes({completed:['pond','climb'],events:[
@@ -63,4 +63,11 @@ test('7 second animation gives each traveling star time to draw its connection',
 });
 test('reduced motion is only a 250ms fade with no gathering or tracing',()=>{
     assert.equal(endingAnimation(100,true).phase,'fade');assert.equal(endingAnimation(250,true).phase,'complete');
+});
+test('voyage stars gather in one compact cluster, stay apart, and repeat for the same journey',()=>{
+    const a=scatteredPositions(6,42),b=scatteredPositions(6,42),c=scatteredPositions(6,7);
+    assert.deepEqual(a,b);assert.notDeepEqual(a,c);
+    const xs=a.map(p=>p.x),ys=a.map(p=>p.y);
+    assert(Math.max(...xs)-Math.min(...xs)<.4);assert(Math.max(...ys)-Math.min(...ys)<.25);
+    for(let i=0;i<a.length;i++)for(let j=i+1;j<a.length;j++)assert(Math.hypot((a[i].x-a[j].x)*1.6,a[i].y-a[j].y)>.08);
 });
