@@ -1,3 +1,4 @@
+import { explorationRoute, sampleExploration } from './exploration.js';
 import { COMPASS_CHOICES } from './voyage-content.js';
 import { makeCompletedPath } from './journey.js';
 import { curvedCourse } from './voyage-sailing.js';
@@ -39,8 +40,8 @@ export function finishVoyageBattle(state,result) {
     if(!state.compassVoyage||!['victory','escape','defeat'].includes(result)||state.voyageResult)return false;
     state.voyageResult=result;state.stage='map';
     if(!state.completed.includes('battle'))state.completed.push('battle');
-    const last=state.completedPaths.at(-1),end={x:last.end.x+460,y:220};
-    state.completedPaths=state.completedPaths.map((p,i)=>i===4?{...p,points:[...p.points,[end.x,end.y]],end,label:'별섬'}:p);
+    const route=explorationRoute(state.completedPaths),ship=sampleExploration(route,state.mapDistance); const last=state.completedPaths.at(-1),end={x:ship.x+2000,y:ship.y};
+    state.completedPaths=state.completedPaths.map((p,i)=>i===4?{...p,points:[...p.points.filter(([x])=>x<ship.x),[ship.x,ship.y],[end.x,end.y]],end,label:'별섬'}:p);
     state.events.push({type:'voyage-battle-result',result});
     return true;
 }

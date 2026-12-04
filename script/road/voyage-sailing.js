@@ -56,7 +56,7 @@ export function updateHelm(helm,state,steer,dt){
     // Close to a story obstacle the ship eases back onto the course line.
     if(near)helm.lateral*=Math.exp(-5*dt);
     else helm.lateral=Math.max(-STEER_LIMIT,Math.min(STEER_LIMIT,helm.lateral+steer*STEER_SPEED*dt));
-    if(!helm.thrust)return null;
+    if(!helm.thrust||state.voyageResult)return null;
     for(const hazard of voyageHazards(explorationRoute(state.completedPaths))){
         if(helm.hit.has(hazard.id))continue;
         if(Math.abs(hazard.distance-state.mapDistance)<RANGE.d&&Math.abs(hazard.offset-helm.lateral)<RANGE.lateral){
