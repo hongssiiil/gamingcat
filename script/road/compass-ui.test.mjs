@@ -35,12 +35,15 @@ test('reduced motion permits direct choices and reflection has no recommended st
  const t=setup(true);t.ui.choose(COMPASS_CHOICES[4],i=>t.records.push(i));
  assert.equal(t.dialog.querySelector('.compass-recommended'),undefined);
  const stars=t.dialog.all().filter(e=>e.className==='compass-star');stars[2].click();
- assert.equal(t.dialog.querySelector('.compass-needle').style.transform,'rotate(180deg)');
+ assert.equal(t.dialog.querySelector('.compass-needle').style.transform,'rotate(60deg)');
  t.button('이 항로로').click();assert.deepEqual(t.records,[2]);
 });
 test('keyboard repeat cannot stop and confirm on one held key',()=>{
  const t=setup();t.ui.choose(COMPASS_CHOICES[1],i=>t.records.push(i));
  const event={key:'Enter',target:t.button('멈추기'),preventDefault(){},stopPropagation(){},repeat:false};
+ // The first key only closes Tiny's recommendation popup.
+ assert.equal(t.dialog.querySelector('.compass-advice').hidden,false);
+ t.dialog.listeners.keydown({...event,target:t.button('확인')});assert.equal(t.dialog.querySelector('.compass-advice').hidden,true);assert.deepEqual(t.records,[]);
  t.dialog.listeners.keydown(event);assert.deepEqual(t.records,[]);
  t.dialog.listeners.keydown({...event,repeat:true});assert.deepEqual(t.records,[]);
  t.dialog.listeners.keydown({...event,target:t.button('이 항로로')});assert.equal(t.records.length,1);

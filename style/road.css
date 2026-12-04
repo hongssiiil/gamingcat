@@ -207,7 +207,7 @@
 }
 #Road.road-forest-scene #road-token::before { content:'◆ '; color:#ddba68; }
 #Road .road-token-change { min-width:0; color:#f2a18a; font-size:16px; font-weight:bold; text-shadow:1px 1px #38221c; font-family:var(--game-font-emphasis);}
-#Road .road-token-change.is-changing { animation:road-token-pop .35s steps(3,end); }
+#Road .road-token-change.is-changing { animation:road-token-pop .35s ease-out; }
 @keyframes road-token-pop { 50% { transform:translateY(4px) scale(1.25); color:#ff725e; } }
 #Road.road-forest-scene .road-footer {
     left:50%;
@@ -577,7 +577,7 @@ body:has(#Road.screen-active) .screen-navigation button:focus-visible { outline:
     position:relative;isolation:isolate;overflow:hidden;box-sizing:border-box;width:100%;padding:26px 28px 30px;
     border:22px solid transparent;border-image:url('../images/road/Dialogue_UI.png') 80 110 fill / 22px / 0 stretch;
     background:#e5cda6;background-clip:padding-box;color:#392c20;text-align:center;image-rendering:pixelated;
-    font-family:var(--game-font-body);animation:intro-appear .24s steps(4,end);
+    font-family:var(--game-font-body);animation:intro-appear .24s cubic-bezier(.2,.8,.3,1);
 }
 #Road .intro-paper::before { content:'';position:absolute;inset:14%;z-index:-1;opacity:.1;background:repeating-linear-gradient(135deg,transparent 0 49px,#8d6b3e 50px 51px,transparent 52px 100px);clip-path:polygon(0 70%,15% 20%,30% 65%,45% 15%,60% 70%,80% 25%,100% 70%,100% 100%,0 100%); }
 #Road .intro-paper .intro-watermark { position:absolute;left:24px;bottom:22px;width:128px;height:128px;opacity:.12;pointer-events:none;z-index:-1; }

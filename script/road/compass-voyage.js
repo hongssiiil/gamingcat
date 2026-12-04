@@ -1,11 +1,16 @@
 import { COMPASS_CHOICES } from './voyage-content.js';
 import { makeCompletedPath } from './journey.js';
+import { curvedCourse } from './voyage-sailing.js';
 
 // Map geometry is independent of decisions. Never invent choices for unvisited scenes.
 export function startCompassVoyage(state) {
     if(state.compassVoyage)return false;
     state.compassVoyage=true;state.stage='map';state.choices=[];state.completedPaths=[];
-    for(let i=0;i<5;i++)state.completedPaths.push(makeCompletedPath({}, {selected:1,label:['암초','코코넛 해적','폭풍우','항구','별섬'][i]},i,270));
+    for(let i=0;i<5;i++){
+        const path=makeCompletedPath({}, {selected:1,label:['암초','코코넛 해적','폭풍우','항구','별섬'][i]},i,270);
+        path.points=curvedCourse(path.points[0],[path.end.x,path.end.y],i);
+        state.completedPaths.push(path);
+    }
     state.mapDistance=0;state.mapFurthest=0;state.supplies=3;state.voyageVisits=[];
     return true;
 }
@@ -24,6 +29,7 @@ export function recordCompassChoice(state,id,selected) {
             state.voyageVisits.push('구조 항구');
             const path=state.completedPaths[2],start=path.points[0];
             state.completedPaths=state.completedPaths.map((p,i)=>i===2?{...path,points:[start,[start[0]+90,100],[start[0]+220,100],...path.points.filter(([x])=>x>start[0]+260)]}:p);
+            state.rescuePort={x:start[0]+155,y:100};
         }
         state.events.push({type:'rescue-choice',choice:q.stars[selected],supplies:state.supplies,port:selected===0?'구조 항구':null});
     }
