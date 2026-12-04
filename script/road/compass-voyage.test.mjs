@@ -15,7 +15,7 @@ test('only five confirmed decisions are recorded, with no recommendation on firs
  for(const q of COMPASS_CHOICES){assert.equal(q.stars.length,3);assert.equal(q.options.length,3);assert.equal(q.replies.length,3);recordCompassChoice(s,q.id,1);}
  assert.deepEqual(COMPASS_CHOICES.at(-1).stars,['같아','달라졌어','아직 모르겠어']);
  assert.equal(s.choices.length,5);assert.equal(s.choices[0].recommended,null);assert.equal(s.choices[4].recommended,null);
- const scenes=endingScenes({...s,compassVoyage:true});assert.equal(scenes.length,5);assert.equal(scenes[4].summary,'달라졌어');assert.equal(scenes[4].accepted,null);assert.ok(scenes[1].detail.includes(COMPASS_CHOICES[1].reason));
+ const scenes=endingScenes({...s,compassVoyage:true});assert.equal(scenes.length,6);assert.deepEqual(scenes.map(n=>n.scene),['첫 방향','암초 해협','구조','폭풍우','해적 전투','마지막 마음']);assert.equal(scenes[5].summary,'달라졌어');assert.equal(scenes[5].accepted,null);assert.ok(scenes[1].detail.includes(COMPASS_CHOICES[1].reason));assert.equal(scenes[4].hasRecord,false);
 });
 test('compass detour returns to required tutorial; rescue changes future route or supplies',()=>{
  for(let rescue=0;rescue<3;rescue++){
@@ -46,4 +46,11 @@ test('all final battle outcomes return to sailing and allow a fifth reflection',
   const total=explorationRoute(s.completedPaths).total;for(let i=0;i<400;i++)advanceMap(s,1,.05);
   assert.equal(s.mapDistance,total);assert.equal(s.voyageResult,result);
  }
+});
+test('voyage constellation records how each obstacle was crossed and the battle outcome',()=>{
+ const s=freshState();startCompassVoyage(s);for(const q of COMPASS_CHOICES)recordCompassChoice(s,q.id,1);
+ s.events.push({type:'reef-complete',nodeId:1,label:'북쪽 우회'},{type:'reef-complete',nodeId:3,label:'폭풍우 퍼즐'});
+ const scenes=endingScenes({...s,compassVoyage:true,battles:[{playerChoice:'일반 공격',result:'victory'}]},'victory');
+ assert.equal(scenes[1].summary,'우회 · 북쪽 우회');assert.equal(scenes[3].summary,'돌파 · 폭풍우 퍼즐');
+ assert.equal(scenes[4].scene,'해적 전투');assert.equal(scenes[4].summary,'해적 전투에서 승리했어요.');
 });

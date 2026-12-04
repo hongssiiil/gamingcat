@@ -1,5 +1,9 @@
 import { VOYAGE_DIALOGUE, COMPASS_CHOICES } from './road/voyage-content.js';
-import { createVoyageUI } from './road/compass-ui.js';
+import { createVoyageUI, compassArt } from './road/compass-ui.js';
+import { createHelmPanel } from './road/helm-ui.js';
+import { createSailTutorial } from './road/sail-tutorial.js';
+import { VOLLEY, BUBBLE_SECONDS } from './road/voyage-scenes.js';
+import { GEARS, createHelm, setGear, updateHelm, helmSpeed, courseRevealTarget } from './road/voyage-sailing.js';
 import { startCompassVoyage, recordCompassChoice, finishVoyageBattle } from './road/compass-voyage.js';
 import { HARBOR_SIZE, harborNotes, isHarborContainer, harborTargets, harborCanWalk, nearbyHarborTarget, canUseHarborTarget, restoreHarbor, changeHarborRoom, unlockHarborChest } from './road/harbor-layout.js';
 import { createHarborScene } from './road/harbor-renderer.js';
@@ -22,7 +26,7 @@ import { createForestOcclusion } from './road/occlusion.js';
 import { FOREST_SIGN, discoverNote } from './road/forest.js';
 import { createForkMotion, updateForkMotion, forkPoint } from './road/fork-motion.js';
 import { STORAGE_KEY, freshState, restoreState, setVoyageCriterion, scenario, useHelp, choose, walkFork, puzzleMoves, solvePuzzle, nextCheckpoint, advanceMap, pressPondStone, pressClimbStone } from './road/model.js';
-import { explorationRoute, createExplorationMotion, updateExplorationMotion, mapEncounter } from './road/exploration.js';
+import { explorationRoute, createExplorationMotion, updateExplorationMotion, mapEncounter, sampleExploration } from './road/exploration.js';
 import { NODE_PUZZLES, puzzleNodeId, isPuzzleOpen, isCelebrating, openNodePuzzle, cancelNodePuzzle, completeNodePuzzle, restorePuzzleView } from './road/puzzle-flow.js';
 
 import { createInkMap } from './road/ink-map.js';
@@ -31,15 +35,66 @@ const $ = selector => document.querySelector(selector);
 const root = $('#Road'), view = $('#road-view'), modal = $('#road-modal'), body = $('#road-modal-body');
 const flowDialog = $('#road-flow-dialog');
 const voyageUI=createVoyageUI(flowDialog);
-let sailing=true, reefChoiceQueued=false;
+let helm=createHelm(), reefChoiceQueued=false;
+let helmPanel=null,stick={x:0,y:0},voyageFx=null,sailFrom=null;
+const sailTutorial=createSailTutorial({root:document.querySelector('#Road'),onDone:()=>{state.sailTutorialDone=true;sailFrom=null;save();}});
+// Short map scenes (rocks thrown, people boarding, repairs, speech bubbles).
+// A blocking scene holds the ship still until it ends.
+function startFx(kind,duration,{blocking=true,onDone}={}){voyageFx={kind,t:0,duration,blocking,onDone};stick={x:0,y:0};helmPanel?.release();}
+function rescueChoice(){return state.choices.find(c=>c.compass==='rescue')?.selected;}
+function portDistance(){
+    const p=state.rescuePort;if(!p)return null;let best=null;
+    for(const q of explorationRoute(state.completedPaths).points){const d=Math.hypot(q.x-p.x,q.y-p.y);if(!best||d<best.d)best={d,distance:q.distance};}
+    return best.distance;
+}
+let stormTalkWait=0;
+function voyageTriggers(dt){
+    if(voyageFx||!state.completed.includes('tutorial'))return;
+    const rescue=rescueChoice();if(rescue===undefined)return;
+    if(rescue===0&&!state.portDropped){
+        const at=portDistance();
+        if(at!==null&&state.mapDistance>=at-10){state.mapDistance=Math.min(state.mapDistance,at);startFx('dropoff',3.4,{onDone:()=>{state.portDropped=true;save();}});}
+        return;
+    }
+    // A little while after the rescue, the talk starts by itself — sailing or not.
+    if(!state.stormTalkSeen&&!state.completed.includes('climb')){
+        stormTalkWait+=dt;
+        if(stormTalkWait>=2.2)startStormTalk();
+    }
+    // Passing the pirates' islet sets their ship after us.
+    const anchor=pirateAnchor();
+    if(anchor&&!state.pirateChasing&&state.completed.includes('climb')&&state.mapDistance>=anchor.distance-60){state.pirateChasing=true;save();}
+}
+function startStormTalk(){state.stormTalkSeen=true;stormTalkWait=0;startFx('bubbles',BUBBLE_SECONDS,{blocking:false});}
+// The pirate ship waits by a small islet part way to the last leg, north of the course.
+function pirateAnchor(){
+    const route=explorationRoute(state.completedPaths),a=route.nodes[3],b=route.nodes[4];
+    if(!a||!b||state.completed.includes('battle'))return null;
+    const distance=a.distance+(b.distance-a.distance)*.3,p=sampleExploration(route,distance);
+    return {distance,x:p.x+40,y:Math.max(40,p.y-95)};
+}
+function movePirate(dt){
+    const anchor=pirateAnchor();if(!anchor||!mapMotion){if(mapMotion)mapMotion.pirate=null;return;}
+    const p=mapMotion.pirate??={x:anchor.x,y:anchor.y};
+    p.anchor=anchor;p.chasing=Boolean(state.pirateChasing);
+    if(!p.chasing){p.x=anchor.x;p.y=anchor.y;return;}
+    // Trail behind us, then pull alongside when the last encounter is reached.
+    const ship=sampleExploration(mapMotion.route,state.mapDistance),close=voyageFx?.kind==='chase'||state.chaseSeen;
+    const tx=ship.x+(close?-120:-210),ty=ship.y+helm.lateral+(close?-6:-30),k=1-Math.exp(-(close?2.2:.8)*dt);
+    p.x+=(tx-p.x)*k;p.y+=(ty-p.y)*k;
+}
+function syncHelm(){if(helmPanel?.element.isConnected)helmPanel.sync(helm,state.choices.length>0);}
+function shiftGear(gear){if(!state.choices.length)return;setGear(helm,gear);syncHelm();sailTutorial.notify('gear');}
 function talk(lines,done,label='다음',art=false){keys.clear();closeHelp(false);voyageUI.dialogue(lines,()=>{save();done();},label,art);}
-function compassChoice(id,done){
+function compassChoice(id,done,options){
     const q=COMPASS_CHOICES.find(q=>q.id===id);
-    voyageUI.choose(q,index=>{if(!recordCompassChoice(state,id,index))return;save();talk([['티니',q.replies[index]]],()=>done(index));});
+    voyageUI.choose(q,index=>{if(!recordCompassChoice(state,id,index))return;save();talk([['티니',q.replies[index]]],()=>done(index));},options);
 }
 function depart(){
     startCompassVoyage(state);save();render();
-    talk(VOYAGE_DIALOGUE.first,()=>compassChoice('first',()=>{save();render();}));
+    // The chart opens with the compass already in the middle and its stars out,
+    // so "정말 나타났네" is said while looking at them.
+    keys.clear();compassChoice('first',()=>{save();render();if(!state.sailTutorialDone)sailTutorial.start();},{intro:VOYAGE_DIALOGUE.first});
 }
 function choosePassage(){
     if(!state.compassVoyage||state.stage!=='reef'||state.reef.phase!=='choice'||voyageUI.active)return;
@@ -210,7 +265,7 @@ function renderHarbor(){
         harborFollower=createHarborFollower(state.player);harborFollowerRoom=state.harborRoom;
         if(state.tinySearch&&state.tinySearch.room===state.harborRoom)Object.assign(harborFollower,{x:state.tinySearch.x,y:state.tinySearch.y});
     }
-    setHeader(state.harborRoom==='cabin'?'선실':'밤의 항구','바닥 클릭 / WASD / 방향키 이동 · E 조사');
+    setHeader(state.harborRoom==='cabin'?'선실':'밤의 항구','');
     const viewport=el('div','road-forest-viewport harbor-viewport'),world=el('div','harbor-world');
     const [width,height]=HARBOR_SIZE[state.harborRoom];
     world.style.width=width+'px';world.style.height=height+'px';
@@ -392,8 +447,12 @@ function interactForest(target) {
     updateForestPrompt();
 }
 function showOpenedChest(){
-    closeModal();harborTutorial.stop();
-    talk(VOYAGE_DIALOGUE.discovery,depart,'출항하기',true);
+    harborTutorial.stop();
+    // The same parchment window as the chest lock: title, the compass, and a button.
+    const b=openModal('보물상자가 열렸다!');modal.dataset.layout='chest-open';
+    const item=el('figure','road-chest-item road-chest-compass');item.append(compassArt());
+    b.append(item,button('나침반 꺼내기',()=>{closeModal();talk(VOYAGE_DIALOGUE.discovery,depart,'출항하기',true);},'road-chest-continue'));
+    b.querySelector('.road-chest-continue').focus();
 }
 function showPassword() {
     const b=openModal('보물상자의 자물쇠');
@@ -503,7 +562,13 @@ function renderMap(summary=false){
         control.addEventListener('keyup',()=>keys.delete(direction));sheet.append(control);
     }
     if(state.compassVoyage){
-        const sail=button(sailing?'항해 멈추기':'항해하기',()=>{sailing=!sailing;sail.textContent=sailing?'항해 멈추기':'항해하기';},'voyage-sail');sheet.append(sail);
+        sheet.dataset.voyage='true';
+        stick={x:0,y:0};
+        helmPanel=createHelmPanel({
+            onGear:gear=>{if(gear!==helm.gear)shiftGear(gear);},
+            onStick:(x,y)=>{stick=state.choices.length&&!voyageFx?.blocking?{x,y}:{x:0,y:0};},
+        });
+        sheet.append(helmPanel.element);
         if(state.choices.some(c=>c.compass==='rescue'))sheet.append(el('span','voyage-supplies','수리 자재 '+state.supplies+(state.voyageVisits.includes('구조 항구')?' · 구조 항구 경유':'')));
     }
     viewport.append(sheet);view.append(viewport);
@@ -518,11 +583,25 @@ function renderMap(summary=false){
         delete sheet.dataset.status;
         drawMap();
     };
-    resize();mapResizeObserver=new ResizeObserver(resize);mapResizeObserver.observe(viewport);
+    resize();mapResizeObserver=new ResizeObserver(resize);mapResizeObserver.observe(viewport);syncHelm();
+}
+// While the coconut pirates throw rocks the chart eases in on the ship and the
+// pirates (in ink-map's camera, like the reef close-ups), then eases back out.
+function volleyZoom(){
+    const fx=voyageFx?.kind==='volley'?voyageFx:null;if(!fx)return 1;
+    const k=Math.max(0,Math.min(1,fx.t/1.1,(fx.duration-fx.t)/.9)),e=k*k*(3-2*k);
+    return 1+.6*e;
 }
 function drawMap(dt=0){
     if(!mapRenderer||!mapMotion)return;
     updateExplorationMotion(mapMotion,state,dt,reefMapPoint(state,state.mapDistance));
+    if(state.compassVoyage){
+        // The course line is drawn ahead only after a star is chosen, then grows to the next obstacle.
+        const target=courseRevealTarget(state);
+        mapMotion.courseReveal??=Math.min(target,state.mapFurthest);
+        mapMotion.courseReveal=Math.min(target,Math.max(mapMotion.courseReveal,mapMotion.courseReveal+320*dt));
+        mapMotion.helm=helm;mapMotion.fx=voyageFx;mapMotion.zoom=volleyZoom();movePirate(dt);
+    }
     if(state.stage==='reef'){
         mapRenderer.drawReef(state,mapMotion);
         const sheet=view.querySelector('.road-explore-map');if(!sheet)return;
@@ -547,13 +626,13 @@ function drawMap(dt=0){
     sheet.dataset.clearEffect=mapMotion.clearEffect?.nodeId??'';
     const action=sheet.querySelector('.road-explore-action'),status=puzzleOpen?'puzzle:'+state.stage:celebrating?'clearing':at?.id??'walking';
     if(sheet.dataset.status!==status){
-        sheet.dataset.status=status;action.hidden=!at||puzzleOpen||celebrating;action.disabled=action.hidden;action.dataset.encounter=at?.id??'';
+        sheet.dataset.status=status;action.hidden=!at||puzzleOpen||celebrating||state.compassVoyage;action.disabled=action.hidden;action.dataset.encounter=at?.id??'';
         sheet.querySelectorAll('.road-explore-move').forEach(b=>{b.disabled=puzzleOpen||celebrating;});
         if(at&&!puzzleOpen){
             const label=at.id==='battle'?'해적과의 전투 [E]':at.id==='tutorial'?'코코넛 해적과 전투 [E]':at.label+' 돌파 [E]';
             action.textContent=label;
         }
-        sheet.querySelector('.road-explore-description').textContent=puzzleOpen?'오른쪽 퍼즐 패널에서 장애물을 돌파하는 중입니다. 지도 이동은 잠시 멈춥니다.':celebrating?'돌이 사라지고 잉크 길이 이어졌습니다.':at?(at.id==='battle'||at.id==='tutorial'?'!적을 만났다! '+at.label:'! '+at.label+objectParticle(at.label)+' 만났다 !')+'. A/D 또는 좌우 방향키로 이동 (막힘). E로 '+(at.id==='battle'?'해적과의 전투.':at.id==='tutorial'?'코코넛 해적과 전투.':at.label+' 돌파.'):'A/D 또는 좌우 방향키로 직접 그린 잉크 길을 탐험하세요.';
+        sheet.querySelector('.road-explore-description').textContent=state.compassVoyage&&!at&&!puzzleOpen&&!celebrating?'항해하기를 눌러 출항하고, W/S 또는 위아래 방향키로 키를 돌려 떠다니는 장애물을 피하세요.':puzzleOpen?'오른쪽 퍼즐 패널에서 장애물을 돌파하는 중입니다. 지도 이동은 잠시 멈춥니다.':celebrating?'돌이 사라지고 잉크 길이 이어졌습니다.':at?(at.id==='battle'||at.id==='tutorial'?(at.id==='battle'&&state.compassVoyage?'해적선이 쫓아온다! ':'!공격을 받았다! ')+at.label:'! '+at.label+objectParticle(at.label)+' 만났다 !')+'. A/D 또는 좌우 방향키로 이동 (막힘). E로 '+(at.id==='battle'?'해적과의 전투.':at.id==='tutorial'?'코코넛 해적과 전투.':at.label+' 돌파.'):'A/D 또는 좌우 방향키로 직접 그린 잉크 길을 탐험하세요.';
     }
 }
 function renderReefPanel(){
@@ -879,6 +958,9 @@ window.addEventListener('keydown',e=>{
         e.preventDefault();if(!e.repeat)view.querySelector('.road-ink-pause')?.click();return;
     }
     if(state.stage==='fork'&&state.inkJourney.phase!==STAGE_STATE.ACTIVE)return;
+    if(state.stage==='map'&&state.compassVoyage&&!isPuzzleOpen(state)){
+        if(['1','2','3'].includes(e.key)){e.preventDefault();if(!e.repeat)shiftGear(Number(e.key));return;}
+    }
     const key=e.key.toLowerCase();if(key==='e'){e.preventDefault();if(!e.repeat)interact();return;}const dir=keyMap[key];if(!dir||!['forest','fork','map','reef'].includes(state.stage))return;e.preventDefault();
     keys.add(dir);
 });
@@ -961,12 +1043,36 @@ function frame(time){
             }else drawFork(0);
         }
         else if(state.stage==='map'){
-            if(!isCelebrating(mapMotion))advanceMap(state,dx||(state.compassVoyage&&sailing?1:0),dt,mapMotion?.width??800);
+            if(state.compassVoyage){
+                if(voyageFx){voyageFx.t+=dt;if(voyageFx.t>=voyageFx.duration){const done=voyageFx;voyageFx=null;done.onDone?.();}}
+                const blocked=Boolean(voyageFx?.blocking)||!state.choices.length;
+                const jx=blocked?0:dx||stick.x,jy=blocked?0:dy||stick.y;
+                helm.thrust=jx;helmPanel?.setStick(jx,jy);
+                const hit=updateHelm(helm,state,jy,dt),speed=helmSpeed(helm);
+                if(!isCelebrating(mapMotion)&&speed)advanceMap(state,Math.sign(speed),dt*Math.abs(speed),mapMotion?.width??800);
+                voyageTriggers(dt);
+                if(sailTutorial.active){
+                    sailFrom??=state.mapDistance;
+                    if(state.mapDistance-sailFrom>40)sailTutorial.notify('moved');
+                    if(Math.abs(helm.lateral)>18)sailTutorial.notify('steered');
+                    sailTutorial.update();
+                }
+            }else if(!isCelebrating(mapMotion))advanceMap(state,dx,dt,mapMotion?.width??800);
             const encounter=mapEncounter(state);
-            if(['pond','climb'].includes(encounter?.id))openReef();
-            else if(state.compassVoyage&&encounter&&!voyageUI.active)interact();
+            if(encounter&&state.compassVoyage){sailTutorial.stop();helm.lateral=0;helm.thrust=0;if(stick.x||stick.y)helmPanel?.release();}
+            if(encounter?.id==='climb'&&state.compassVoyage&&!state.stormTalkSeen&&!voyageFx){startStormTalk();drawMap(dt);}
+            else if(encounter?.id==='climb'&&voyageFx?.kind==='bubbles')drawMap(dt);
+            else if(['pond','climb'].includes(encounter?.id))openReef();
+            else if(state.compassVoyage&&encounter&&!voyageUI.active){
+                // The coconut pirates open fire before anyone speaks.
+                if(encounter.id==='tutorial'&&!state.volleySeen){if(!voyageFx)startFx('volley',VOLLEY.duration,{onDone:()=>{state.volleySeen=true;save();}});drawMap(dt);}
+                // The pirate ship gives chase, rocking on the swell, before anyone speaks.
+                else if(encounter.id==='battle'&&!state.chaseSeen){if(!voyageFx)startFx('chase',2.2,{onDone:()=>{state.chaseSeen=true;save();}});drawMap(dt);}
+                else if(!voyageFx)interact();else drawMap(dt);
+            }
             else drawMap(dt);
-            if(state.sailingToIsland&&state.mapDistance>=explorationRoute(state.completedPaths).total-.1){
+            // Getting close to the star island is enough to arrive.
+            if(state.sailingToIsland&&state.mapDistance>=explorationRoute(state.completedPaths).total-160){
                 state.sailingToIsland=false;save();document.dispatchEvent(new CustomEvent('voyage-arrived',{detail:{result:state.voyageResult}}));
             }
         }
@@ -986,7 +1092,7 @@ function frame(time){
     }if(active()&&harborTutorial.active)harborTutorial.update();requestAnimationFrame(frame);
 }
 export function enterRoad(){root.classList.replace('screen','screen-active');keys.clear();render();if(!flowDialog.open)view.focus({preventScroll:true});if(state.stage==='forest'&&state.harborRoom==='deck'&&!state.harborTutorialDone){harborRoute=[];harborTutorial.start();}}
-export function exitRoad(){harborTutorial.stop();closeHelp(false);root.classList.replace('screen-active','screen');keys.clear();if(modal.open)closeModal();if(flowDialog.open)flowDialog.close();save();}
+export function exitRoad(){harborTutorial.stop();sailTutorial.stop();closeHelp(false);root.classList.replace('screen-active','screen');keys.clear();if(modal.open)closeModal();if(flowDialog.open)flowDialog.close();save();}
 export function getCurrentRoadBattleBackground(kind=roadBattleKind(state)){
     return kind==='mole'?'./images/battle/battle_bg_sand_night.png':'./images/battle/battle_bg_deck_night.png';
 }
@@ -996,7 +1102,12 @@ export const journeyTokens={get tokens(){return state.tokens;},set tokens(value)
 export function saveJourneyTokens(){save();updateResources();}
 export function returnFromTutorial(result){
     const completed=finishMapTutorial(state,result);save();enterRoad();
-    if(completed&&state.compassVoyage)talk(VOYAGE_DIALOGUE.rescue,()=>compassChoice('rescue',()=>{mapMotion=null;save();render();}));
+    if(completed&&state.compassVoyage)talk(VOYAGE_DIALOGUE.rescue,()=>compassChoice('rescue',index=>{
+        mapMotion=null;save();render();
+        // Survivors climb aboard, or their ship is patched up with our materials.
+        if(index===0)startFx('board',2.6);
+        else if(index===1)startFx('repair',3.4,{onDone:()=>{state.wreckRepaired=true;save();}});
+    }));
 }
 export function getEndingJourney(){return {choices:state.choices,events:state.events,battles:state.battleHistory||[],notes:state.notes,completed:state.completed,pondTrail:state.pondTrail,climbTrail:state.climbTrail,tokens:state.tokens,compassVoyage:state.compassVoyage};}
 export function saveBattleChoice(turn){state.battleHistory??=[];if(!state.battleHistory.includes(turn))state.battleHistory.push(turn);save();}
@@ -1008,4 +1119,4 @@ export function beginVoyage(criterion){
 }
 save();render();requestAnimationFrame(frame);
 
-function resetJourneyState(){voyageUI.stop();sailing=true;harborTutorial.stop();music.reset();state=freshState();document.dispatchEvent(new Event('journey-restarted'));}
+function resetJourneyState(){voyageUI.stop();sailTutorial.stop();helm=createHelm();voyageFx=null;stormTalkWait=0;stick={x:0,y:0};harborTutorial.stop();music.reset();state=freshState();document.dispatchEvent(new Event('journey-restarted'));}

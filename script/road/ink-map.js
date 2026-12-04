@@ -1,6 +1,8 @@
 import { STAGE_STATE, STAGE_SPAN, overviewCamera } from './journey.js';
 import { forkPoint,FORK_END_Y } from './fork-motion.js';
 import { explorationInk, explorationScale, sampleExploration, mapEncounter } from './exploration.js';
+import { voyageHazards } from './voyage-sailing.js';
+import { person, islet, strandedShip, port, rock, burst, volleyRocks, starIsle, STORM_BUBBLES } from './voyage-scenes.js';
 import { CHECKPOINTS } from './content.js';
 import { objectParticle, reefMarkers, reefGeometry, reefMapPoint, sampleReefPath, reefCamera, reefChoiceMarkers, reefRecommendation, reefSurveyPath, reefTitle, reefChoiceLabel, REEF_ROCKS, reefSailingPath, reefSailingProgress, sailingMapRoute } from './reef.js';
 import { BODY_FONT, EMPHASIS_FONT, gameFontsReady } from '../game-fonts.js';
@@ -299,8 +301,8 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         ctx.fillStyle='#51402b';ctx.fillRect(x-7,y-4,15,26);
         text('!',x,y-3,21,wolf?'#db684b':'#efc65a','bold','center');
     }
-    function dangerBanner(x,y,enemy=false,label=''){
-        const message=enemy?'!적을 만났다!':'! '+label+objectParticle(label)+' 만났다 !';
+    function dangerBanner(x,y,enemy=false,label='',custom=null){
+        const message=custom??(enemy?'!공격을 받았다!':'! '+label+objectParticle(label)+' 만났다 !');
         ctx.save();ctx.font='15px '+BODY_FONT;const width=Math.max(226,Math.ceil(ctx.measureText(message).width)+40);ctx.restore();x=Math.round(Math.max(42,Math.min(W-width-42,x-width/2)));y=Math.round(y);
         ctx.fillStyle='#4c3929';ctx.fillRect(x-2,y-2,width+4,38);ctx.fillStyle='#efdcab';ctx.fillRect(x,y,width,34);
         for(const yy of [y,y+29])for(let xx=0;xx<width;xx+=12){
@@ -442,6 +444,138 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         ctx.lineTo(...clean.at(-1));ctx.stroke();ctx.restore();
     }
     function drawReef(state,motion){drawExploration(state,motion,true);}
+    const WHIRL=['..bbbbb..','.b.....b.','b..ccc..b','b.c...c.b','b.c.w..cb','b.c..cc.b','.b.c....b','..b.ccbb.','...b.....'];
+    const WHIRL_COLORS={b:'#3d6f8f',c:'#6ea3bf',w:'#d9ecf2'};
+    // ---- Voyage scenes: survivors' islet, rescue port and short animations ----
+    function rescueSpots(state,route,project){
+        const node=route.nodes[1];if(!node)return null;
+        const [nx,ny]=project(node);
+        const islet=[nx-8,ny+44],wreck=[nx+36,ny+46];
+        const people=[0,1,2].map(i=>[islet[0]-1+i*6,islet[1]-5]);
+        const portAt=state.rescuePort?project(state.rescuePort):null;
+        const dock=portAt?[0,1,2].map(i=>[portAt[0]-22+i*7,portAt[1]-10]):null;
+        return {islet,wreck,people,portAt,dock};
+    }
+    function voyageBackdrop(state,motion,route,project,shipAt){
+        if(!state.completed.includes('tutorial'))return;
+        const spots=rescueSpots(state,route,project);if(!spots)return;
+        const rescue=state.choices.find(c=>c.compass==='rescue')?.selected,fx=motion.fx,t=motion.time;
+        if(spots.portAt)port(ctx,spots.portAt[0],spots.portAt[1]-6);
+        islet(ctx,...spots.islet);
+        const repairing=fx?.kind==='repair'&&fx.t/fx.duration<.6;
+        strandedShip(ctx,...spots.wreck,(state.wreckRepaired||fx?.kind==='repair')&&!repairing);
+        const boarding=fx?.kind==='board',gone=rescue===0&&!boarding;
+        if(!gone)spots.people.forEach(([x,y],i)=>{
+            if(!boarding){person(ctx,x,y,i,t);return;}
+            // Each survivor hops from the islet onto our ship.
+            const k=Math.min(1,Math.max(0,(fx.t-i*.35)/1.6));
+            const hx=x+(shipAt[0]-x)*k,hy=y+(shipAt[1]-6-y)*k-Math.sin(k*Math.PI)*14;
+            ctx.save();ctx.globalAlpha=k>.85?Math.max(0,(1-k)/.15):1;person(ctx,hx,hy,i,t,k>0&&k<1);ctx.restore();
+        });
+        if(rescue===0&&state.portDropped&&spots.dock)spots.dock.forEach(([x,y],i)=>person(ctx,x,y,i,t));
+    }
+    function voyageOverlay(state,motion,route,project,shipAt){
+        const fx=motion.fx;
+        pirateChase(state,motion,route,project);
+        if(!fx)return;
+        const spots=rescueSpots(state,route,project),[sx,sy]=shipAt,t=motion.time;
+        if(fx.kind==='volley'){
+            const node=route.nodes[1],[nx,ny]=project(node),from=[nx+3,ny-30];
+            for(const r of volleyRocks(fx.t)){
+                if(r.progress!==undefined){
+                    const k=r.progress,x=from[0]+(sx-from[0])*k,y=from[1]+(sy-10-from[1])*k-Math.sin(k*Math.PI)*46;
+                    rock(ctx,x,y);
+                }else if(r.hit<.3){burst(ctx,sx,sy-10,r.hit);if(r.hit<.2)text('쿵!',sx+(r.i%2?14:-14),sy-46-r.hit*40,14,'#8a2a1a','bold','center');}
+            }
+            return;
+        }
+        if(fx.kind==='dropoff'&&spots?.dock){
+            spots.dock.forEach(([x,y],i)=>{
+                const k=Math.min(1,Math.max(0,(fx.t-.3-i*.45)/1.8));if(k<=0)return;
+                const hx=sx+(x-sx)*k,hy=sy-6+(y-sy+6)*k-Math.sin(k*Math.PI)*14;
+                person(ctx,hx,hy,i,t,k<1);
+            });
+            if(fx.t<2.2)bubble(sx,sy,'티니','다들 내려도 돼! 조심히 가세요.');
+            return;
+        }
+        if(fx.kind==='repair'&&spots){
+            const [wx,wy]=spots.wreck,p=fx.t/fx.duration;
+            if(p<.6){
+                // Planks fly over from our ship, then the hammer strikes.
+                for(let i=0;i<3;i++){const k=Math.min(1,Math.max(0,(fx.t-i*.3)/.8));if(k<=0||k>=1)continue;
+                    ctx.fillStyle='#8a6640';ctx.fillRect(Math.round((sx+(wx-sx)*k)/2)*2,Math.round((sy-10+(wy-18-sy+10)*k-Math.sin(k*Math.PI)*20)/2)*2,8,2);}
+                if(Math.floor(fx.t*5)%2)burst(ctx,wx+(Math.floor(fx.t*5)%3-1)*8,wy-14,.05);
+                text('뚝딱뚝딱!',wx,wy-44-(Math.floor(fx.t*4)%2)*2,13,'#5a3e28','bold','center');
+            }else{
+                const k=(p-.6)/.4;ctx.save();ctx.globalAlpha=1-k;ctx.fillStyle='#f0e2b8';
+                for(let i=0;i<6;i++){const a=i*Math.PI/3+k;ctx.fillRect(Math.round((wx+Math.cos(a)*(14+k*10))/2)*2,Math.round((wy-12+Math.sin(a)*(8+k*6))/2)*2,2,2);}
+                ctx.restore();text('고쳤다!',wx,wy-44,13,'#2f5a3a','bold','center');
+            }
+            return;
+        }
+        if(fx.kind==='bubbles'){
+            for(const line of STORM_BUBBLES)if(fx.t>=line.from&&fx.t<line.to){
+                ctx.save();ctx.globalAlpha=line.to-fx.t<.3?.5:1;bubble(sx,sy,line.who,line.text);ctx.restore();
+            }
+        }
+    }
+    // The pirates' ship lies at anchor by a small islet, then sets off after us,
+    // rocking on the swell. Its position is kept in world units by road.js.
+    function pirateChase(state,motion,route,project){
+        const p=motion.pirate;if(!p?.anchor||state.completed.includes('battle'))return;
+        if((motion.courseReveal??0)<p.anchor.distance-80)return;
+        const [ax,ay]=project(p.anchor);islet(ctx,ax-30,ay+18);
+        const [x,y]=project(p);
+        pirateShip(x,y,motion.time,p.chasing?1.6:.5,!p.chasing);
+        if(p.chasing)warningMarker(x-2,y-70,true,motion.time);
+    }
+    function pirateShip(x,y,time,wobble=1,faceLeft=true){
+        const pal={...SHIP_PALETTE,w:'#3b332e',c:'#241e1b',R:'#1b1816',d:'#4a3424',h:'#6a2c22',b:'#401c16',y:'#c9a14a',r:'#2b2521',F:'#a5764a',C:'#7a5434',E:'#d6c27a'};
+        const ox=Math.round(x/2)*2-SHIP_W,oy=Math.round(y/2)*2-(SHIP_H-1)*2;
+        const sway=Math.sin(time*2.6)*wobble,bob=Math.round(Math.sin(time*3.1))*2;
+        const put=(rx,ry,color)=>{const col=faceLeft?SHIP_W-1-rx:rx,tilt=Math.round(sway*(col-SHIP_W/2)/SHIP_W*3)*2;ctx.fillStyle=color;ctx.fillRect(ox+col*2,oy+bob+ry*2+tilt,2,2);};
+        SHIP_ROWS.forEach((row,ry)=>[...row].forEach((key,rx)=>{if(key!=='.')put(rx,ry,pal[key]);}));
+        // a white skull on the dark sail
+        for(const [rx,ry] of [[10,6],[11,6],[12,6],[10,7],[12,7],[11,8],[10,9],[12,9]])put(rx,ry,'#e8e0cc');
+    }
+    // Pixel speech bubble over the ship; text uses the map's text layer.
+    function bubble(sx,sy,who,value){
+        const size=W<600?13:12,lines=wrap(value,W<600?190:220,size);
+        ctx.font=size+'px '+BODY_FONT;
+        const inner=Math.max(...lines.map(l=>ctx.measureText(l).width),ctx.measureText(who).width),w=Math.round(inner/2)*2+20,h=22+lines.length*(size+5);
+        const x=Math.round(Math.max(34,Math.min(W-34-w,sx-w/2))/2)*2,y=Math.round(Math.max(98,sy-44-h)/2)*2;
+        ctx.fillStyle='#2b2113';ctx.fillRect(x-2,y,w+4,h);ctx.fillRect(x,y-2,w,h+4);
+        ctx.fillStyle='#f3e6c4';ctx.fillRect(x,y,w,h);ctx.fillStyle='#d8c08a';ctx.fillRect(x,y+h-2,w,2);
+        const tx=Math.round(Math.max(x+8,Math.min(x+w-12,sx-3))/2)*2;
+        ctx.fillStyle='#2b2113';ctx.fillRect(tx-2,y+h,10,2);ctx.fillRect(tx,y+h+2,6,2);ctx.fillRect(tx+2,y+h+4,2,2);
+        ctx.fillStyle='#f3e6c4';ctx.fillRect(tx,y+h,6,2);ctx.fillRect(tx+2,y+h+2,2,2);
+        text(who,x+10,y+5,size-1,who==='티니'?'#2f6a7a':'#8a3b25','bold');
+        lines.forEach((l,i)=>text(l,x+10,y+20+i*(size+5),size,'#2b2113'));
+    }
+    // Small obstacles floating on the course: a rock, driftwood and a whirlpool.
+    function voyageHazardLayer(state,motion,route,project,reveal){
+        for(const hazard of voyageHazards(route)){
+            if(hazard.distance>reveal)break;
+            const point=sampleExploration(route,hazard.distance),[x,y]=project({x:point.x,y:point.y+hazard.offset});
+            if(x< -30||x>W+30)continue;
+            const hit=motion.helm.hit.has(hazard.id),bob=Math.round(Math.sin(motion.time*2.2+hazard.id)*1.5);
+            ctx.save();ctx.globalAlpha=hit?.35:1;ctx.translate(Math.round(x),Math.round(y)+bob);
+            line(-12,6,12,6,'#7c9b9a',2);
+            if(hazard.kind==='rock'){
+                polygon([[-10,5],[-7,-6],[1,-10],[9,-4],[10,5]],'#4e6060');
+                polygon([[-7,-6],[1,-10],[6,-6],[-4,-3]],'#8b968f');
+            }else if(hazard.kind==='drift'){
+                ctx.rotate(-.25);ctx.fillStyle='#6e4f2f';ctx.fillRect(-12,-3,24,6);
+                ctx.fillStyle='#a7804f';ctx.fillRect(-12,-3,24,2);ctx.fillStyle='#4a331d';ctx.fillRect(-4,-3,2,6);ctx.fillRect(5,-3,2,6);
+            }else{
+                // A pixel whirlpool: one spiral mask turned a quarter at a time.
+                const frame=Math.floor(motion.time*6+hazard.id)%4;let mask=WHIRL;
+                for(let r=0;r<frame;r++)mask=mask[0].split('').map((_,x)=>mask.map(row=>row[x]).reverse().join(''));
+                mask.forEach((row,ry)=>{for(let rx=0;rx<row.length;rx++){const c=WHIRL_COLORS[row[rx]];if(c){ctx.fillStyle=c;ctx.fillRect((rx-4)*2,(ry-4)*2-2,2,2);}}});
+            }
+            ctx.restore();
+        }
+    }
     function bluePaw(x,y){
         // One pad and three separate toes in an unrotated 8 × 7 pixel stamp.
         const mask=['   ##   ','## ## ##','##    ##','        ','  ####  ',' ###### ','  ####  '];
@@ -483,7 +617,15 @@ export function createInkMap(canvas,{width=800,height=480}={}){
     function drawExploration(state,motion,reefMode=false){
         const route=motion.route,scale=explorationScale(W),at=mapEncounter(state);
         const puzzleOpen=state.stage==='pond'||state.stage==='climb',effect=motion.clearEffect;
-        const camera=reefMode?reefCamera(state,W,motion.cameraX):{sx:scale,sy:.5,tx:48-motion.cameraX*scale,ty:135};
+        let camera=reefMode?reefCamera(state,W,motion.cameraX):{sx:scale,sy:.5,tx:48-motion.cameraX*scale,ty:135};
+        // The coconut volley eases the chart in like the reef close-ups: only the
+        // camera scales, so the parchment frame and title stay where they are.
+        if(!reefMode&&motion.zoom>1&&state.compassVoyage){
+            const base=p=>[p.x*camera.sx+camera.tx,p.y*camera.sy+camera.ty],n=route.nodes[1];
+            const ship=reefMapPoint(state,state.mapDistance)||sampleExploration(route,state.mapDistance);
+            if(n){const [ax,ay]=base(n),[bx,by]=base(ship),fx=(ax+bx)/2,fy=(ay+by)/2-12,z=motion.zoom;
+                camera={sx:camera.sx*z,sy:camera.sy*z,tx:fx+z*(camera.tx-fx),ty:fy+z*(camera.ty-fy)};}
+        }
         const project=p=>[p.x*camera.sx+camera.tx,p.y*camera.sy+camera.ty];
         const geometry=reefGeometry(state),zoom=reefMode?(state.reef.zoomProgress??1):0;
         ctx.clearRect(0,0,W,H);paper();
@@ -498,8 +640,11 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         ctx.save();ctx.beginPath();ctx.rect(28,94,W-56,311);ctx.clip();
         compass();
         ctx.globalAlpha=1;
+        const reveal=state.compassVoyage?motion.courseReveal??0:Infinity;
         for(const segment of explorationInk(route,state.completed)){
-            const a=project(segment.a),b=project(segment.b);
+            if(segment.from>=reveal)continue;
+            const cut=segment.to>reveal?(reveal-segment.from)/(segment.to-segment.from):1;
+            const a=project(segment.a),b=project({x:segment.a.x+(segment.b.x-segment.a.x)*cut,y:segment.a.y+(segment.b.y-segment.a.y)*cut});
             if(Math.max(a[0],b[0])<24||Math.min(a[0],b[0])>W-24)continue;
             dottedTrail([a,b],.34*(1-zoom),segment.from*scale,1,SAILING_BLUE);
         }
@@ -516,8 +661,8 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         const travelled=sailingMapRoute(state),head=sampleExploration(travelled,state.mapFurthest);
         sailingLine([...travelled.points.filter(p=>p.distance<state.mapFurthest).map(p=>[p.x,p.y]),[head.x,head.y]],project);
         ctx.globalAlpha=1;
-        for(const node of route.nodes){
-            const [x,y]=project(node);if(x< -80||x>W+80)continue;
+        if(state.compassVoyage&&!reefMode&&motion.helm)voyageHazardLayer(state,motion,route,project,reveal);
+        const drawNode=(node,x,y)=>{
             if(node.index===0){
                 reefRocks(x,y,camera.sx,camera.sy);
                 if(!reefMode)text('암초 해협',x,y+42,11,'#6b5133','normal','center');
@@ -525,14 +670,15 @@ export function createInkMap(canvas,{width=800,height=480}={}){
                 const [ax,ay]=project({x:first.anchorage[0],y:first.anchorage[1]});
                 ctx.save();ctx.translate(ax,ay);ctx.scale(camera.sx,camera.sy);line(-15,0,15,0,'#6d5740',6);line(-13,-10,-13,10,'#6d5740',3);line(12,-10,12,10,'#6d5740',3);ctx.restore();
                 text('북쪽 정박지',ax,ay-25,11,'#6b5133','normal','center');
-                continue;
+                return;
             }
             // Landmarks stay visible; only the road ink follows travel progress.
-            ctx.save();ctx.globalAlpha=1;
-            const landmark=landmarkBitmap(node);
-            ctx.drawImage(landmark,Math.round(x)-56,Math.round(y)-107,112,104);ctx.restore();
             if(state.compassVoyage&&node.index===4&&state.voyageResult){
-                text('✦',x,y-124,28,'#9c7636','normal','center');text('별섬',x,y+28,14,'#584528','normal','center');
+                starIsle(ctx,x,y,motion.time);text('별섬',x,y+16,14,'#584528','bold','center');
+            }else{
+                ctx.save();
+                const landmark=landmarkBitmap(node);
+                ctx.drawImage(landmark,Math.round(x)-56,Math.round(y)-107,112,104);ctx.restore();
             }
             if(node.index===2){
                 const third=reefGeometry(state,{nodeId:3}),[ax,ay]=project({x:third.anchorage[0],y:third.anchorage[1]});
@@ -540,19 +686,27 @@ export function createInkMap(canvas,{width=800,height=480}={}){
                 text('북쪽 정박지',ax,ay-25,11,'#6b5133','normal','center');
             }
             const checkpoint=CHECKPOINTS.find(c=>c.at===node.index+1);
-            if(!checkpoint||state.completed.includes(checkpoint.id))continue;
-            ctx.globalAlpha=1;
+            if(!checkpoint||state.completed.includes(checkpoint.id))return;
+            if(checkpoint.id==='battle'&&state.compassVoyage)return;
             if(checkpoint.id==='battle'||checkpoint.id==='tutorial'){
                 ctx.save();ctx.filter='brightness(.48)';sprite(checkpoint.id==='tutorial'?'mole':'wolf',x+3,y+5,52);ctx.restore();
                 warningMarker(x+3,y-92,true,motion.time);
             }else{
                 // The storm hangs over the route and drifts gently until it is passed.
                 const drift=Math.round(Math.sin(motion.time*1.6)*2);
-                ctx.save();ctx.imageSmoothingEnabled=false;drawStormIcon(ctx,Math.round(x)-32+drift,Math.round(y)-38,2);ctx.restore();
-                warningMarker(x-33,y-91,false,motion.time);
+                // The cloud sits over the island (its art spans y-107…y-3), not under it.
+                ctx.save();ctx.imageSmoothingEnabled=false;drawStormIcon(ctx,Math.round(x)-32+drift,Math.round(y)-164,2);ctx.restore();
+                warningMarker(x+44,y-136,false,motion.time);
             }
-            ctx.globalAlpha=1;
+        };
+        for(const node of route.nodes){
+            const [x,y]=project(node);if(x< -80||x>W+80)continue;
+            // Obstacles ahead appear only as the course line reaches them.
+            const seen=state.compassVoyage?Math.max(0,Math.min(1,(reveal-node.distance+90)/90)):1;
+            if(seen<=0)continue;
+            ctx.save();ctx.globalAlpha=seen;drawNode(node,x,y);ctx.restore();
         }
+        ctx.globalAlpha=1;
         if(effect){
             const node=route.nodes[effect.nodeId-1],[x,y]=project(node),t=Math.min(1,effect.elapsed/.5);
             dottedTrail([[x-28,y],[x-28+56*t,y]],.44);
@@ -571,15 +725,27 @@ export function createInkMap(canvas,{width=800,height=480}={}){
             }
         }
         const p=reefMode?(state.reef.phase==='sailing'?sampleReefPath(reefSailingPath(state,geometry),reefSailingProgress(state,geometry)):state.reef.boat??geometry.entry):reefMapPoint(state,state.mapDistance)||sampleExploration(route,state.mapDistance);
-        const [px,py]=project(p);ship(px,py,motion.time,reefMode?p.angle??0:motion.direction<0?Math.PI:0);
-        if(at&&!puzzleOpen&&!reefMode){const node=route.nodes[at.at-1],[x,y]=project(node);dangerBanner(x,Math.max(99,y-145),at.id==='tutorial'||at.id==='battle',at.label);}
+        const steering=state.compassVoyage&&!reefMode&&motion.helm?motion.helm:null;
+        const [px0,baseY]=project(p),py=baseY+(steering?steering.lateral*camera.sy:0);
+        const scenes=state.compassVoyage&&!reefMode;
+        if(scenes)voyageBackdrop(state,motion,route,project,[px0,py]);
+        // Rocks landing on deck shake the ship by whole pixels.
+        const shake=scenes&&motion.fx?.kind==='volley'&&volleyRocks(motion.fx.t).some(r=>r.hit!==undefined&&r.hit<.25)?(Math.floor(motion.time*30)%2?2:-2):0;
+        const px=px0+shake;
+        ship(px,py,motion.time,reefMode?p.angle??0:motion.direction<0?Math.PI:0);
+        if(scenes)voyageOverlay(state,motion,route,project,[px,py]);
+        if(steering?.flash>0){
+            const rise=(.8-steering.flash)*18;
+            ctx.save();ctx.globalAlpha=Math.min(1,steering.flash*2);text('쿵!',px,py-48-rise,16,'#8a2a1a','bold','center');ctx.restore();
+        }
+        if(at&&!puzzleOpen&&!reefMode){const node=route.nodes[at.at-1],[x,y]=project(node);dangerBanner(x,Math.max(99,y-145),at.id==='tutorial'||at.id==='battle',at.label,state.compassVoyage&&at.id==='battle'?'!해적선이 쫓아온다!':null);}
         ctx.restore();
         text(title,48,43,W<600?20:26,INK,'bold');
         if(reefMode){
             // Like "!적을 만났다!", briefly announce the obstacle as the map zooms in.
             const key=state.reef.nodeId+':'+(state.reef.trail?.[0]??[]).join(',');
             if(state.reef.phase==='zoom'&&reefBanner.key!==key)reefBanner={key,start:motion.time};
-            if(reefBanner.key===key&&['zoom','choice'].includes(state.reef.phase)&&motion.time-reefBanner.start<REEF_BANNER_SECONDS)dangerBanner(W/2,W<600?78:96,false,reefTitle(state));
+            if(reefBanner.key===key&&['zoom','choice'].includes(state.reef.phase)&&motion.time-reefBanner.start<REEF_BANNER_SECONDS)dangerBanner(W*.68,W<600?52:54,false,reefTitle(state));
         }
         if(reefMode&&state.reef.phase!=='zoom'){
             text(state.reef.phase==='choice'&&!state.compassVoyage?'[W][A][S][D] / 방향키로 물길 선택':'',W/2,447,12,'#6b5133','normal','center');
