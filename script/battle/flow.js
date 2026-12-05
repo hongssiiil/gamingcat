@@ -27,10 +27,18 @@ export function createBattleFlow({ state, tokenState, ui, navigation, renderer, 
         roar: new Audio("./sounds/battle-roar.mp3"),
     };
     Object.values(battleSounds).forEach((sound) => { sound.preload = "auto"; });
+    // The recordings differ a lot in loudness (a hit is about six times louder than the
+    // harbor and voyage cues). These levels bring each one to the same loudness as the
+    // rest of the game's effects (about 0.13 RMS at full effects volume).
+    const battleSoundLevels = { hit: 0.17, block: 0.28, heal: 0.34, roar: 0.57 };
 
     function playBattleSound(name) {
         const sound = battleSounds[name];
         if (!sound) return;
+        // Battle hits, heals, blocks and roars follow the effects volume, not the music volume.
+        const effects = music.effectSettings;
+        if (effects && (effects.muted || effects.volume <= 0)) return;
+        sound.volume = Math.min(1, (effects?.volume ?? 1) * (battleSoundLevels[name] ?? 1));
         sound.currentTime = 0;
         sound.playbackRate = name === "roar" ? 1.15 : 1;
         sound.play().catch(() => {});
