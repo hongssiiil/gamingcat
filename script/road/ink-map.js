@@ -466,8 +466,10 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         islet(ctx,...spots.islet);
         const repairing=fx?.kind==='repair'&&fx.t/fx.duration<.6;
         strandedShip(ctx,...spots.wreck,(state.wreckRepaired||fx?.kind==='repair')&&!repairing);
-        const boarding=fx?.kind==='board',gone=rescue===0&&!boarding;
+        const boarding=fx?.kind==='board',gone=rescue===0&&!boarding,pleading=fx?.kind==='plea';
         if(!gone)spots.people.forEach(([x,y],i)=>{
+            // While calling for help the survivors hop in place, one after another.
+            if(pleading){person(ctx,x,y-(Math.floor(fx.t*6+i*2)%4===0?4:0),i,t);return;}
             if(!boarding){person(ctx,x,y,i,t);return;}
             // Each survivor hops from the islet onto our ship.
             const k=Math.min(1,Math.max(0,(fx.t-i*.35)/1.6));
@@ -520,6 +522,28 @@ export function createInkMap(canvas,{width=800,height=480}={}){
                 bubble(sx,sy,line.who,line.text);
             }
         }
+        if(fx.kind==='plea'&&spots&&fx.t>=PLEA.from&&fx.t<PLEA.to){
+            // A single "도와주세요!" popup for the whole islet (not one per person), then it
+            // vanishes. It sits below the islet, pointing up, because our ship is moored just above.
+            const [ix,iy]=spots.islet;
+            shout(ix-6,iy+14,'도와주세요!',Math.min(1,(fx.t-PLEA.from)/.12,(PLEA.to-fx.t)/.12),'up');
+        }
+    }
+    const PLEA={from:.15,to:2.2};
+    // A small pixel shout bubble that pops in with a one-step lift. With tail 'up'
+    // the bubble hangs below (x,y) and its tail points up at the speaker.
+    function shout(x,y,value,k,tail='down'){
+        const size=12;ctx.save();ctx.font='bold '+size+'px '+BODY_FONT;
+        const w=Math.round((ctx.measureText(value).width+14)/2)*2,h=20,lift=k<1?2:0,up=tail==='up';
+        const bx=Math.round(Math.max(34,Math.min(W-34-w,x-w/2))/2)*2,by=Math.round((up?y+6+lift:Math.max(98,y-h)-lift)/2)*2;
+        ctx.globalAlpha=Math.max(0,k);
+        ctx.fillStyle='#7a2a1a';ctx.fillRect(bx-2,by,w+4,h);ctx.fillRect(bx,by-2,w,h+4);
+        ctx.fillStyle='#fff3d2';ctx.fillRect(bx,by,w,h);
+        const tx=Math.round(Math.max(bx+6,Math.min(bx+w-10,x-2))/2)*2;
+        if(up){ctx.fillStyle='#7a2a1a';ctx.fillRect(tx-2,by-4,8,2);ctx.fillRect(tx,by-6,4,2);ctx.fillStyle='#fff3d2';ctx.fillRect(tx,by-2,4,2);}
+        else{ctx.fillStyle='#7a2a1a';ctx.fillRect(tx-2,by+h,8,2);ctx.fillRect(tx,by+h+2,4,2);ctx.fillStyle='#fff3d2';ctx.fillRect(tx,by+h,4,2);}
+        text(value,bx+w/2,by+4,size,'#8a2a1a','bold','center');
+        ctx.restore();
     }
     // The pirates' ship lies at anchor by a small islet, then sets off after us,
     // rocking on the swell. Its position is kept in world units by road.js.
@@ -531,14 +555,49 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         pirateShip(x,y,motion.time,p.chasing?1.6:.5,!p.chasing);
         if(p.chasing)warningMarker(x-2,y-70,true,motion.time);
     }
+    // The pirates sail their own two-masted galleon: ragged black sails with a
+    // skull, crow's nests, a raised stern castle with a lit window, a dark red
+    // hull with glowing gun ports and a long bowsprit. Drawn bow-right.
+    const pd=n=>'.'.repeat(n),ps=n=>'S'.repeat(n);
+    const PIRATE_ROWS=[
+        pd(15)+'m'+pd(15)+'mffff',
+        pd(15)+'m'+pd(15)+'mfsff',
+        pd(15)+'m'+pd(15)+'mffff',
+        pd(14)+'nnn'+pd(13)+'nnn',
+        pd(15)+'m'+pd(15)+'m',
+        pd(9)+'T'+ps(11)+'T'+pd(3)+'T'+ps(11)+'T',
+        pd(9)+ps(13)+pd(3)+ps(13),
+        pd(9)+ps(13)+pd(3)+'SSSSSsssSSSSS',
+        pd(10)+ps(11)+pd(5)+'SSSsSsSsSSS',
+        pd(10)+ps(11)+pd(5)+'SSSSsssSSSS',
+        pd(10)+ps(11)+pd(5)+'SSSSsSsSSSS',
+        pd(10)+ps(11)+pd(5)+ps(11),
+        pd(11)+'TSTSSTSST'+pd(7)+'TSTSSTSTS',
+        '.kkkkkk'+pd(8)+'m'+pd(15)+'m'+pd(12)+'bb',
+        '.khhhhk'+pd(8)+'m'+pd(15)+'m'+pd(10)+'bb',
+        '.khcchk'+pd(8)+'m'+pd(15)+'m'+pd(8)+'bb',
+        '.khhhhk'+'k'.repeat(32)+'b',
+        '.kHHHH'+'h'.repeat(32)+'k',
+        '..kH'+'gHHHH'.repeat(6)+'gHHk',
+        '..k'+'H'.repeat(33)+'k',
+        '...k'+'H'.repeat(31)+'k',
+        '....k'+'w'.repeat(29)+'k',
+        pd(6)+'k'.repeat(28),
+    ];
+    const PIRATE_W=Math.max(...PIRATE_ROWS.map(r=>r.length)),PIRATE_H=PIRATE_ROWS.length;
+    const PIRATE_PALETTE={k:'#1b1512',m:'#4a3424',n:'#6b4a2e',f:'#241e1b',s:'#e8e0cc',S:'#3b332e',T:'#2a2420',H:'#5a231b',h:'#8a3a26',g:'#d8a43a',c:'#e2b95a',w:'#2b2521',b:'#5a3e28'};
     function pirateShip(x,y,time,wobble=1,faceLeft=true){
-        const pal={...SHIP_PALETTE,w:'#3b332e',c:'#241e1b',R:'#1b1816',d:'#4a3424',h:'#6a2c22',b:'#401c16',y:'#c9a14a',r:'#2b2521',F:'#a5764a',C:'#7a5434',E:'#d6c27a'};
-        const ox=Math.round(x/2)*2-SHIP_W,oy=Math.round(y/2)*2-(SHIP_H-1)*2;
+        const ox=Math.round(x/2)*2-PIRATE_W,oy=Math.round(y/2)*2-(PIRATE_H-1)*2;
         const sway=Math.sin(time*2.6)*wobble,bob=Math.round(Math.sin(time*3.1))*2;
-        const put=(rx,ry,color)=>{const col=faceLeft?SHIP_W-1-rx:rx,tilt=Math.round(sway*(col-SHIP_W/2)/SHIP_W*3)*2;ctx.fillStyle=color;ctx.fillRect(ox+col*2,oy+bob+ry*2+tilt,2,2);};
-        SHIP_ROWS.forEach((row,ry)=>[...row].forEach((key,rx)=>{if(key!=='.')put(rx,ry,pal[key]);}));
-        // a white skull on the dark sail
-        for(const [rx,ry] of [[10,6],[11,6],[12,6],[10,7],[12,7],[11,8],[10,9],[12,9]])put(rx,ry,'#e8e0cc');
+        const flutter=Math.floor(time*4)%2;
+        const put=(rx,ry,color)=>{const col=faceLeft?PIRATE_W-1-rx:rx,tilt=Math.round(sway*(col-PIRATE_W/2)/PIRATE_W*3)*2;ctx.fillStyle=color;ctx.fillRect(ox+col*2,oy+bob+ry*2+tilt,2,2);};
+        PIRATE_ROWS.forEach((row,ry)=>[...row].forEach((key,rx)=>{
+            if(key==='.')return;
+            // The black flag's tip flutters between two frames.
+            if(key==='f'&&flutter&&ry===1&&rx===row.length-1)return;
+            put(rx,ry,PIRATE_PALETTE[key]);
+        }));
+        if(flutter)put(PIRATE_ROWS[1].length,1,PIRATE_PALETTE.f);
     }
     // Pixel speech bubble over the ship; text uses the map's text layer.
     function bubble(sx,sy,who,value){

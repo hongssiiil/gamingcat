@@ -1151,14 +1151,16 @@ export const journeyTokens={get tokens(){return state.tokens;},set tokens(value)
 export function saveJourneyTokens(){save();updateResources();}
 export function returnFromTutorial(result){
     const completed=finishMapTutorial(state,result);save();enterRoad();
-    if(completed&&state.compassVoyage)talk(VOYAGE_DIALOGUE.rescue,()=>compassChoice('rescue',index=>{
+    if(!completed||!state.compassVoyage)return;
+    // The captives on the islet call out first, then the rescue talk begins.
+    startFx('plea',2.4,{onDone:()=>talk(VOYAGE_DIALOGUE.rescue,()=>compassChoice('rescue',index=>{
         mapMotion=null;save();render();
         // Survivors climb aboard, or their ship is patched up with our materials.
         if(index===0)startFx('board',2.6);
         else if(index===1)startFx('repair',3.4,{onDone:()=>{state.wreckRepaired=true;save();}});
-    }));
+    }))});
 }
-export function getEndingJourney(){return {choices:state.choices,events:state.events,battles:state.battleHistory||[],notes:state.notes,completed:state.completed,pondTrail:state.pondTrail,climbTrail:state.climbTrail,tokens:state.tokens,compassVoyage:state.compassVoyage};}
+export function getEndingJourney(){return {choices:state.choices,events:state.events,battles:state.battleHistory||[],notes:state.notes,completed:state.completed,pondTrail:state.pondTrail,climbTrail:state.climbTrail,tokens:state.tokens,compassVoyage:state.compassVoyage,startedAt:state.startedAt};}
 export function saveBattleChoice(turn){state.battleHistory??=[];if(!state.battleHistory.includes(turn))state.battleHistory.push(turn);save();}
 export function restartJourney(){resetJourneyState();save();enterRoad();}
 export function getVoyageCriterion(){return state.voyageCriterion;}
