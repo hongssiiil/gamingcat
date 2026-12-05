@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {freshState,advanceMap,pressPondStone,solvePuzzle} from './model.js';
-import {startCompassVoyage,recordCompassChoice,finishVoyageBattle} from './compass-voyage.js';
+import {startCompassVoyage,recordCompassChoice,finishVoyageBattle,bringIslandNear,ISLAND_AHEAD} from './compass-voyage.js';
 import {COMPASS_CHOICES} from './voyage-content.js';
-import {explorationRoute,explorationLimit,mapEncounter,createExplorationMotion} from './exploration.js';
+import {explorationRoute,explorationLimit,mapEncounter,createExplorationMotion,sampleExploration} from './exploration.js';
 import {enterReef,selectReef,advanceReef,reefRecommendation,sailReefChannel} from './reef.js';
 import {finishMapTutorial} from './map-battle.js';
 import {openNodePuzzle,completeNodePuzzle} from './puzzle-flow.js';
@@ -46,6 +46,19 @@ test('all final battle outcomes return to sailing and allow a fifth reflection',
   const total=explorationRoute(s.completedPaths).total;for(let i=0;i<400;i++)advanceMap(s,1,.05);
   assert.equal(s.mapDistance,total);assert.equal(s.voyageResult,result);
  }
+});
+test('after the battle the island is placed a fixed distance ahead wherever the auto-sail stopped',()=>{
+ const s=freshState();startCompassVoyage(s);for(const q of COMPASS_CHOICES.slice(0,4))recordCompassChoice(s,q.id,0);
+ s.completed=['pond','tutorial','climb'];s.mapDistance=explorationLimit(s).distance;
+ assert.equal(bringIslandNear(s),false);
+ assert.equal(finishVoyageBattle(s,'victory'),true);
+ for(let i=0;i<60;i++)advanceMap(s,1,.05);
+ const before=sampleExploration(explorationRoute(s.completedPaths),s.mapDistance);
+ assert.equal(bringIslandNear(s),true);
+ const route=explorationRoute(s.completedPaths),after=sampleExploration(route,s.mapDistance);
+ assert.ok(Math.abs(route.total-s.mapDistance-ISLAND_AHEAD)<1e-6);
+ assert.ok(Math.hypot(after.x-before.x,after.y-before.y)<1e-6);
+ assert.equal(s.completedPaths.at(-1).label,'별섬');
 });
 test('voyage constellation records how each obstacle was crossed and the battle outcome',()=>{
  const s=freshState();startCompassVoyage(s);for(const q of COMPASS_CHOICES)recordCompassChoice(s,q.id,1);

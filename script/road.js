@@ -4,7 +4,7 @@ import { createHelmPanel } from './road/helm-ui.js';
 import { createSailTutorial } from './road/sail-tutorial.js';
 import { VOLLEY, BUBBLE_SECONDS } from './road/voyage-scenes.js';
 import { GEARS, createHelm, setGear, updateHelm, helmSpeed, courseRevealTarget } from './road/voyage-sailing.js';
-import { startCompassVoyage, recordCompassChoice, finishVoyageBattle } from './road/compass-voyage.js';
+import { startCompassVoyage, recordCompassChoice, finishVoyageBattle, bringIslandNear, ISLAND_AHEAD } from './road/compass-voyage.js';
 import { HARBOR_SIZE, harborNotes, isHarborContainer, harborTargets, harborCanWalk, nearbyHarborTarget, canUseHarborTarget, restoreHarbor, changeHarborRoom, unlockHarborChest } from './road/harbor-layout.js';
 import { createHarborScene } from './road/harbor-renderer.js';
 import { createHarborTutorial } from './road/harbor-tutorial.js';
@@ -49,7 +49,12 @@ function portDistance(){
     for(const q of explorationRoute(state.completedPaths).points){const d=Math.hypot(q.x-p.x,q.y-p.y);if(!best||d<best.d)best={d,distance:q.distance};}
     return best.distance;
 }
-let stormTalkWait=0, pendingIslandDialogue=null;
+let stormTalkWait=0, pendingIslandDialogue=null, islandTalkDone=false, islandStop=null, arrivalPause=0, landedFor=0;
+// After the battle-result talk the ship glides ISLAND_GLIDE (about a second at
+// cruising speed, then easing off over the last ISLAND_EASE) and stops ISLAND_AHEAD
+// before the island, which fades in over ISLAND_FADE seconds. ISLAND_PAUSE is the
+// still moment before the next line, and before the ending once it lands.
+const ISLAND_GLIDE=300,ISLAND_EASE=60,ISLAND_FADE=1.4,ISLAND_PAUSE=.8,ISLAND_RUNWAY=2400,ISLAND_LANDING=160;
 function voyageTriggers(dt){
     if(voyageFx||!state.completed.includes('tutorial'))return;
     const rescue=rescueChoice();if(rescue===undefined)return;
@@ -118,12 +123,12 @@ export function returnFromVoyageBattle(result){
     if(!finishVoyageBattle(state,result))return false;
     enterRoad();
     const recall={개척:'떠날 때는 네가 어디까지 해낼 수 있는지 알고 싶다고 했지.',정착:'떠날 때는 오래 머물고 싶은 네 자리를 찾고 싶다고 했지.',자유:'떠날 때는 앞으로 갈 길을 스스로 정하고 싶다고 했지.'};
-    state.islandSighted=false;
+    state.islandSighted=false;islandTalkDone=false;islandStop=null;arrivalPause=0;landedFor=0;
     const reflect=()=>talk([...VOYAGE_DIALOGUE.reflection,['티니',recall[state.firstStar]],['티니','지금도 같은 마음이야?']],()=>compassChoice('reflection',()=>talk(VOYAGE_DIALOGUE.farewell,()=>{
         state.sailingToIsland=true;helm.thrust=0;helm.lateral=0;keys.clear();stick={x:0,y:0};save();render();
     },'별섬으로 항해')));
     talk(VOYAGE_DIALOGUE[result],()=>{
-        if(state.islandSighted)reflect();else pendingIslandDialogue=reflect;
+        if(state.islandSighted)reflect();else{pendingIslandDialogue=reflect;islandTalkDone=true;}
     });
     return true;
 }
@@ -350,13 +355,13 @@ function renderHarbor(){
 function positionHarbor(dx=0,dy=0){
     const world=view.querySelector('.harbor-world');if(!world)return;
     const viewport=world.parentElement,[w,h]=HARBOR_SIZE[state.harborRoom];
+    // Older browsers without overflow:clip may still scroll it on focus; undo that.
+    if(viewport.scrollLeft||viewport.scrollTop){viewport.scrollLeft=0;viewport.scrollTop=0;}
     // Restore the broad outdoor view; use a gentler zoom inside the tall cabin.
     const deckScale=Math.max(viewport.clientWidth/1672,viewport.clientHeight/941);
     const scale=(state.harborRoom==='cabin'
         ?Math.min(deckScale,viewport.clientWidth/1000*.9,viewport.clientHeight/1200)
         :deckScale)*1.2;
-    // Older browsers without overflow:clip may still scroll it on focus; undo that.
-    if(viewport.scrollLeft||viewport.scrollTop){viewport.scrollLeft=0;viewport.scrollTop=0;}
     // Crop the narrow water gutter outside the dock's left edge.
     const leftEdge=state.harborRoom==='deck'?-24*scale:0;
     const camera=harborCameraFocus??state.player;
@@ -1112,23 +1117,44 @@ function frame(time){
                 if(voyageFx){voyageFx.t+=dt;if(voyageFx.t>=voyageFx.duration){const done=voyageFx;voyageFx=null;done.onDone?.();}}
                 const blocked=Boolean(voyageFx?.blocking)||!state.choices.length||Boolean(state.voyageResult&&!state.sailingToIsland);
                 const autoSail=Boolean(state.voyageResult&&!state.islandSighted&&!state.sailingToIsland);
-                const jx=autoSail?1:blocked?0:dx||stick.x,jy=autoSail?0:blocked?0:dy||stick.y;
+                // After the battle the ship sails on by itself for as long as the result
+                // talk lasts (the course keeps stretching ahead, the island out of sight).
+                // When the talk closes, the island is set just ahead and fades into view
+                // while the ship sails on about a second and eases to a stop before it.
+                if(autoSail&&islandStop===null){
+                    const total=explorationRoute(state.completedPaths).total;
+                    if(islandTalkDone){
+                        bringIslandNear(state,ISLAND_AHEAD+ISLAND_GLIDE);
+                        islandStop=explorationRoute(state.completedPaths).total-ISLAND_AHEAD;
+                    }else if(state.mapDistance>total-ISLAND_RUNWAY/2)bringIslandNear(state,ISLAND_RUNWAY);
+                    // Swap the route in place so the camera and wake carry on without a redraw jump.
+                    if(mapMotion)mapMotion.route=explorationRoute(state.completedPaths);
+                }
+                if(mapMotion&&state.voyageResult)mapMotion.islandReveal=autoSail&&islandStop===null?0:Math.min(1,(mapMotion.islandReveal??1)+dt/ISLAND_FADE);
+                // The last stretch to the island after the farewell eases to a stop too.
+                const arrive=state.sailingToIsland?explorationRoute(state.completedPaths).total-ISLAND_LANDING:null;
+                const left=islandStop!==null?islandStop-state.mapDistance:arrive!==null?arrive-state.mapDistance:Infinity;
+                const ease=left>ISLAND_EASE?1:left>.5?Math.max(.3,left/ISLAND_EASE):0;
+                const landing=arrive!==null&&left<=ISLAND_EASE;
+                const jx=autoSail?ease:landing?ease:blocked?0:dx||stick.x,jy=autoSail||landing?0:blocked?0:dy||stick.y;
                 if(autoSail){helm.gear=1;helm.lateral=0;}
                 helm.thrust=jx;helmPanel?.setStick(jx,jy);
                 const hit=updateHelm(helm,state,jy,dt),speed=helmSpeed(helm);
                 if(!isCelebrating(mapMotion)&&speed)advanceMap(state,Math.sign(speed),dt*Math.abs(speed),mapMotion?.width??800);
-                if(autoSail){
-                    const stop=explorationRoute(state.completedPaths).total-400;
-                    if(state.mapDistance>=stop){
-                        state.mapDistance=stop;state.mapFurthest=Math.min(state.mapFurthest,stop);
-                        state.islandSighted=true;helm.thrust=0;helmPanel?.release();if(mapMotion)mapMotion.courseReveal=explorationRoute(state.completedPaths).total;
-                    }
+                if(autoSail&&islandStop!==null&&state.mapDistance>=islandStop-.5){
+                    state.mapDistance=islandStop;state.mapFurthest=Math.min(state.mapFurthest,islandStop);
+                    islandStop=null;islandTalkDone=false;arrivalPause=ISLAND_PAUSE;
+                    state.islandSighted=true;helm.thrust=0;helmPanel?.release();
                 }
-                if(state.islandSighted&&pendingIslandDialogue){
+                // A short still moment with the island in view before anyone speaks.
+                if(state.islandSighted&&pendingIslandDialogue&&(arrivalPause-=dt)<=0){
                     const next=pendingIslandDialogue;pendingIslandDialogue=null;
-                    // Reveal the destination before the line announces it.
                     if(mapMotion)mapMotion.courseReveal=explorationRoute(state.completedPaths).total;
                     drawMap(dt);next();
+                }
+                if(arrive!==null&&state.mapDistance>=arrive-.5){
+                    state.mapDistance=arrive;helm.thrust=0;helmPanel?.release();
+                    if((landedFor+=dt)>=ISLAND_PAUSE){landedFor=0;state.sailingToIsland=false;save();document.dispatchEvent(new CustomEvent('voyage-arrived',{detail:{result:state.voyageResult}}));}
                 }
                 voyageTriggers(dt);
                 if(sailTutorial.active){
@@ -1149,10 +1175,6 @@ function frame(time){
                 else if(!voyageFx)interact();else drawMap(dt);
             }
             else drawMap(dt);
-            // Getting close to the star island is enough to arrive.
-            if(state.sailingToIsland&&state.mapDistance>=explorationRoute(state.completedPaths).total-160){
-                state.sailingToIsland=false;save();document.dispatchEvent(new CustomEvent('voyage-arrived',{detail:{result:state.voyageResult}}));
-            }
         }
         else if(state.stage==='reef'){
             const previous=state.reef.phase;
@@ -1199,4 +1221,4 @@ export function beginVoyage(criterion){
 }
 save();render();requestAnimationFrame(frame);
 
-function resetJourneyState(){voyageUI.stop();sailTutorial.stop();helm=createHelm();voyageFx=null;pirateZoomK=null;stormTalkWait=0;pendingIslandDialogue=null;stick={x:0,y:0};harborTutorial.stop();music.reset();state=freshState();document.dispatchEvent(new Event('journey-restarted'));}
+function resetJourneyState(){voyageUI.stop();sailTutorial.stop();helm=createHelm();voyageFx=null;pirateZoomK=null;stormTalkWait=0;pendingIslandDialogue=null;islandTalkDone=false;islandStop=null;arrivalPause=0;landedFor=0;stick={x:0,y:0};harborTutorial.stop();music.reset();state=freshState();document.dispatchEvent(new Event('journey-restarted'));}

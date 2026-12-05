@@ -735,7 +735,9 @@ export function createInkMap(canvas,{width=800,height=480}={}){
             }
             // Landmarks stay visible; only the road ink follows travel progress.
             if(state.compassVoyage&&node.index===4&&state.voyageResult){
-                starIsle(ctx,x,y,motion.time);text('별섬',x,y+16,14,'#584528','bold','center');
+                // The island fades into view as the ship sails up to it (road.js sets islandReveal).
+                const seen=motion.islandReveal??1;if(seen<=0)return;
+                ctx.save();ctx.globalAlpha*=seen;starIsle(ctx,x,y,motion.time);text('별섬',x,y+16,14,'#584528','bold','center');ctx.restore();
             }else{
                 ctx.save();
                 const landmark=landmarkBitmap(node);
