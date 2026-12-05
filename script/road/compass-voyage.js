@@ -12,7 +12,7 @@ export function startCompassVoyage(state) {
         path.points=curvedCourse(path.points[0],[path.end.x,path.end.y],i);
         state.completedPaths.push(path);
     }
-    state.mapDistance=0;state.mapFurthest=0;state.supplies=3;state.voyageVisits=[];
+    state.mapDistance=0;state.mapFurthest=0;state.wake=[];state.supplies=3;state.voyageVisits=[];
     return true;
 }
 export function recordCompassChoice(state,id,selected) {
