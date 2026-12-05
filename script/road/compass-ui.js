@@ -98,12 +98,12 @@ export function createVoyageUI(dialog){
         const begin=()=>{
             delete dialog.dataset.intro;
             if(rec!==null&&question.reason){
-                const popup=node('section','compass-advice');popup.setAttribute('role','alertdialog');popup.setAttribute('aria-labelledby','compass-advice-title');
+                // No visible "티니의 추천" label: Tini's face and the star say it; screen readers still hear it.
+                const popup=node('section','compass-advice');popup.setAttribute('role','alertdialog');popup.setAttribute('aria-label','티니의 추천: '+question.stars[rec]);
                 const head=node('div','compass-advice-head'),face=node('img','compass-advice-face');face.src='./images/character/cat/cat_front.png';face.alt='티니';
                 const pick=node('div','compass-advice-pick');pick.dataset.theme=STAR_THEMES[question.stars[rec]]||'hearth';
-                const title=node('p','compass-advice-kicker','티니의 추천');title.id='compass-advice-title';
                 const name=node('p','compass-advice-name');name.append(starIcon(pick.dataset.theme),node('strong','compass-advice-star',question.stars[rec]));
-                pick.append(title,name);head.append(face,pick);
+                pick.append(name);head.append(face,pick);
                 const ok=node('button','compass-advice-ok','확인');ok.type='button';
                 popup.append(head,node('p','compass-advice-reason',question.reason),ok);
                 dialog.append(popup);locked=true;dialog.dataset.advice='open';
