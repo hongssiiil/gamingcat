@@ -1,18 +1,9 @@
 import { typeText } from './typewriter.js';
-import { starSprite } from './pixel-stars.js';
+import { starSprite, STAR_THEMES } from './pixel-stars.js';
+export { STAR_THEMES };
 const node=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls;if(text)n.textContent=text;return n;};
 // Free spin speed of the needle (degrees per second) while no star is picked.
 export const COMPASS_SPIN=170;
-// Each star name gets a light that matches its mood; shapes and motion differ
-// as well as color, so the stars stay distinct without relying on hue alone.
-export const STAR_THEMES={
-    개척:'blaze',돌파:'blaze',
-    정착:'hearth',정박:'hearth',같아:'hearth',
-    자유:'wind',출항:'wind',
-    통과:'thread',우회:'tide',해류:'current',
-    동행:'kin',지원:'sprout',
-    달라졌어:'shift','아직 모르겠어':'mist',
-};
 // Stars fan out above the compass so the dialogue card below stays clear.
 export const STAR_ANGLES=[-60,0,60];
 export function compassArt(){
@@ -37,7 +28,7 @@ export function createVoyageUI(dialog){
     function reset(mode){cancel();running=true;dialog.replaceChildren();dialog.dataset.voyage=mode;delete dialog.dataset.intro;}
     function finish(){running=false;cancel();cancel=()=>{};advance=()=>{};dialog.close();delete dialog.dataset.voyage;}
     function show(){if(!dialog.open)dialog.showModal();}
-    // A Tiny/player dialogue card with the cutscene's "Space / Enter ▼" prompt.
+    // A Tiny/player dialogue card with the cutscene's "확인 [Enter] ▼" prompt.
     function talkCard(lines,onDone,lastLabel='다음',onLine=()=>{}){
         let index=0;
         const {card,copy,speak}=tinyCard(),speaker=node('h2','opening-speaker'),line=node('p','opening-line');copy.setAttribute('aria-live','polite');copy.append(speaker,line);
@@ -45,7 +36,7 @@ export function createVoyageUI(dialog){
         const draw=()=>{
             const [who,text]=lines[index];speaker.textContent=who;typeText(line,text);speak(who);
             const named=index===lines.length-1&&lastLabel!=='다음',arrow=node('span','','▼');arrow.setAttribute('aria-hidden','true');
-            next.textContent=named?lastLabel+' · Space / Enter ':'Space / Enter ';next.append(arrow);
+            next.textContent=(named?lastLabel:'확인')+' [Enter] ';next.append(arrow);
             next.setAttribute('aria-label',named?lastLabel:'다음 대사');onLine(index);
         };
         const step=()=>{if(index<lines.length-1){index++;draw();}else onDone();};
@@ -107,12 +98,12 @@ export function createVoyageUI(dialog){
         const begin=()=>{
             delete dialog.dataset.intro;
             if(rec!==null&&question.reason){
-                const popup=node('section','compass-advice');popup.setAttribute('role','alertdialog');popup.setAttribute('aria-labelledby','compass-advice-title');
+                // No visible "티니의 추천" label: Tini's face and the star say it; screen readers still hear it.
+                const popup=node('section','compass-advice');popup.setAttribute('role','alertdialog');popup.setAttribute('aria-label','티니의 추천: '+question.stars[rec]);
                 const head=node('div','compass-advice-head'),face=node('img','compass-advice-face');face.src='./images/character/cat/cat_front.png';face.alt='티니';
                 const pick=node('div','compass-advice-pick');pick.dataset.theme=STAR_THEMES[question.stars[rec]]||'hearth';
-                const title=node('p','compass-advice-kicker','티니의 추천');title.id='compass-advice-title';
                 const name=node('p','compass-advice-name');name.append(starIcon(pick.dataset.theme),node('strong','compass-advice-star',question.stars[rec]));
-                pick.append(title,name);head.append(face,pick);
+                pick.append(name);head.append(face,pick);
                 const ok=node('button','compass-advice-ok','확인');ok.type='button';
                 popup.append(head,node('p','compass-advice-reason',question.reason),ok);
                 dialog.append(popup);locked=true;dialog.dataset.advice='open';

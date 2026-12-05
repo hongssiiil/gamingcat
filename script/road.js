@@ -4,14 +4,16 @@ import { createHelmPanel } from './road/helm-ui.js';
 import { createSailTutorial } from './road/sail-tutorial.js';
 import { VOLLEY, BUBBLE_SECONDS } from './road/voyage-scenes.js';
 import { GEARS, createHelm, setGear, updateHelm, helmSpeed, courseRevealTarget } from './road/voyage-sailing.js';
-import { startCompassVoyage, recordCompassChoice, finishVoyageBattle } from './road/compass-voyage.js';
+import { startCompassVoyage, recordCompassChoice, finishVoyageBattle, bringIslandNear, ISLAND_AHEAD } from './road/compass-voyage.js';
 import { HARBOR_SIZE, harborNotes, isHarborContainer, harborTargets, harborCanWalk, nearbyHarborTarget, canUseHarborTarget, restoreHarbor, changeHarborRoom, unlockHarborChest } from './road/harbor-layout.js';
 import { createHarborScene } from './road/harbor-renderer.js';
 import { createHarborTutorial } from './road/harbor-tutorial.js';
 import { harborPath, harborApproach, createHarborFollower, followHarborPlayer } from './road/harbor-motion.js';
 import { enterReef, selectReef, playReefNote, returnToReef, sailReefChannel, advanceReef, moveReefBoat, reefRecommendation, reefMapPoint, reefReturnCameraX, reefNodeId, reefKind, reefTitle, reefChoiceLabel, objectParticle } from './road/reef.js';
 import { reefPanel,updateReefRhythm } from './road/reef-ui.js';
-import {playSurveyBeep,syncSurveyBeat} from './road/reef-rhythm.js';
+import {playSurveyBeep,syncSurveyBeat,surveyNotes,SURVEY_STEPS,NOTE_SYMBOLS} from './road/reef-rhythm.js';
+// The current round's notes, e.g. "↑ → ↓ ← ↑ ↑ →", for the hint text.
+const surveyOrder=()=>surveyNotes(state.reef?.rhythm).map(d=>NOTE_SYMBOLS[d]).join(' ');
 import { puzzleHelpAnswer } from './road/puzzle-help.js';
 import { music } from './music.js';
 import { roadMusicTrack } from './music-player.js';
@@ -47,7 +49,12 @@ function portDistance(){
     for(const q of explorationRoute(state.completedPaths).points){const d=Math.hypot(q.x-p.x,q.y-p.y);if(!best||d<best.d)best={d,distance:q.distance};}
     return best.distance;
 }
-let stormTalkWait=0, pendingIslandDialogue=null;
+let stormTalkWait=0, pendingIslandDialogue=null, islandTalkDone=false, islandStop=null, arrivalPause=0, landedFor=0;
+// After the battle-result talk the ship glides ISLAND_GLIDE (about a second at
+// cruising speed, then easing off over the last ISLAND_EASE) and stops ISLAND_AHEAD
+// before the island, which fades in over ISLAND_FADE seconds. ISLAND_PAUSE is the
+// still moment before the next line, and before the ending once it lands.
+const ISLAND_GLIDE=300,ISLAND_EASE=60,ISLAND_FADE=1.4,ISLAND_PAUSE=.8,ISLAND_RUNWAY=2400,ISLAND_LANDING=160;
 function voyageTriggers(dt){
     if(voyageFx||!state.completed.includes('tutorial'))return;
     const rescue=rescueChoice();if(rescue===undefined)return;
@@ -116,12 +123,12 @@ export function returnFromVoyageBattle(result){
     if(!finishVoyageBattle(state,result))return false;
     enterRoad();
     const recall={개척:'떠날 때는 네가 어디까지 해낼 수 있는지 알고 싶다고 했지.',정착:'떠날 때는 오래 머물고 싶은 네 자리를 찾고 싶다고 했지.',자유:'떠날 때는 앞으로 갈 길을 스스로 정하고 싶다고 했지.'};
-    state.islandSighted=false;
+    state.islandSighted=false;islandTalkDone=false;islandStop=null;arrivalPause=0;landedFor=0;
     const reflect=()=>talk([...VOYAGE_DIALOGUE.reflection,['티니',recall[state.firstStar]],['티니','지금도 같은 마음이야?']],()=>compassChoice('reflection',()=>talk(VOYAGE_DIALOGUE.farewell,()=>{
         state.sailingToIsland=true;helm.thrust=0;helm.lateral=0;keys.clear();stick={x:0,y:0};save();render();
     },'별섬으로 항해')));
     talk(VOYAGE_DIALOGUE[result],()=>{
-        if(state.islandSighted)reflect();else pendingIslandDialogue=reflect;
+        if(state.islandSighted)reflect();else{pendingIslandDialogue=reflect;islandTalkDone=true;}
     });
     return true;
 }
@@ -348,6 +355,8 @@ function renderHarbor(){
 function positionHarbor(dx=0,dy=0){
     const world=view.querySelector('.harbor-world');if(!world)return;
     const viewport=world.parentElement,[w,h]=HARBOR_SIZE[state.harborRoom];
+    // Older browsers without overflow:clip may still scroll it on focus; undo that.
+    if(viewport.scrollLeft||viewport.scrollTop){viewport.scrollLeft=0;viewport.scrollTop=0;}
     // Restore the broad outdoor view; use a gentler zoom inside the tall cabin.
     const deckScale=Math.max(viewport.clientWidth/1672,viewport.clientHeight/941);
     const scale=(state.harborRoom==='cabin'
@@ -602,10 +611,23 @@ function renderMap(summary=false){
     resize();mapResizeObserver=new ResizeObserver(resize);mapResizeObserver.observe(viewport);syncHelm();
 }
 // While the coconut pirates throw rocks the chart eases in on the ship and the
-// pirates (in ink-map's camera, like the reef close-ups), then eases back out.
-function volleyZoom(){
-    const fx=voyageFx?.kind==='volley'?voyageFx:null;if(!fx)return 1;
-    const k=Math.max(0,Math.min(1,fx.t/1.1,(fx.duration-fx.t)/.9)),e=k*k*(3-2*k);
+// pirates (in ink-map's camera, like the reef close-ups). It stays close through
+// the battle and the captives' rescue choice, and eases back out only once that
+// choice (and its boarding/repair scene) is over.
+let pirateZoomK=null;
+function pirateSceneHeld(){
+    if(!state.compassVoyage||!state.volleySeen)return false;
+    return rescueChoice()===undefined||['board','repair'].includes(voyageFx?.kind);
+}
+function volleyZoom(dt=0){
+    const fx=voyageFx?.kind==='volley'?voyageFx:null;
+    if(fx)pirateZoomK=Math.max(pirateZoomK??0,Math.min(1,fx.t/1.1));
+    else{
+        const target=pirateSceneHeld()?1:0;
+        if(pirateZoomK===null)pirateZoomK=target;
+        else pirateZoomK=target>pirateZoomK?Math.min(target,pirateZoomK+dt/1.1):Math.max(target,pirateZoomK-dt/.9);
+    }
+    const k=pirateZoomK,e=k*k*(3-2*k);
     return 1+.6*e;
 }
 function drawMap(dt=0){
@@ -616,7 +638,7 @@ function drawMap(dt=0){
         const target=courseRevealTarget(state);
         mapMotion.courseReveal??=Math.min(target,state.mapFurthest);
         mapMotion.courseReveal=Math.min(target,Math.max(mapMotion.courseReveal,mapMotion.courseReveal+320*dt));
-        mapMotion.helm=helm;mapMotion.fx=voyageFx;mapMotion.zoom=volleyZoom();movePirate(dt);
+        mapMotion.helm=helm;mapMotion.fx=voyageFx;mapMotion.zoom=volleyZoom(dt);movePirate(dt);
     }
     if(state.stage==='reef'){
         mapRenderer.drawReef(state,mapMotion);
@@ -658,7 +680,7 @@ function renderReefPanel(){
         if(!reefChoiceQueued&&!voyageUI.active){reefChoiceQueued=true;queueMicrotask(()=>{reefChoiceQueued=false;choosePassage();});}
         return;
     }
-    sheet.querySelector('.road-explore-description').textContent=state.reef.phase==='choice'?'WASD 또는 방향키로 배를 움직여 '+['north','channel',...(state.reef.surveySolved?[]:['survey'])].map(choice=>reefChoiceLabel(state,choice)).join(', ')+' 핀에 도착하면 선택됩니다. 티니: '+reefRecommendation(state).text:state.reef.phase==='survey'?'노트가 왼쪽 판정 링에 들어오면 방향키 또는 WASD를 누르세요. ↑ → ↓ → ↑ 순서로 다섯 번 성공하면 물길을 발견합니다.':state.reef.phase==='zoom'?reefTitle(state)+objectParticle(reefTitle(state))+' 확대하는 중입니다.':'';
+    sheet.querySelector('.road-explore-description').textContent=state.reef.phase==='choice'?'WASD 또는 방향키로 배를 움직여 '+['north','channel',...(state.reef.surveySolved?[]:['survey'])].map(choice=>reefChoiceLabel(state,choice)).join(', ')+' 핀에 도착하면 선택됩니다. 티니: '+reefRecommendation(state).text:state.reef.phase==='survey'?'노트가 왼쪽 판정 링에 들어오면 방향키 또는 WASD를 누르세요. '+surveyOrder()+' 순서로 '+SURVEY_STEPS+'번 성공하면 물길을 발견합니다.':state.reef.phase==='zoom'?reefTitle(state)+objectParticle(reefTitle(state))+' 확대하는 중입니다.':'';
     sheet.querySelector('.road-reef-panel')?.remove();
     sheet.append(reefPanel(state,{
         back:()=>{returnToReef(state);save();renderReefPanel();drawMap();},
@@ -796,7 +818,7 @@ function helpAnswer(command){
     if(stage==='pond'||stage==='climb')return puzzleHelpAnswer(state,command);
     if(stage==='fork'){const q=forkScenario();return{hint:'추천의 이유와 내가 중요하게 생각하는 것을 나란히 놓아 보세요.',plan:'WASD 또는 방향키로 원하는 곳으로 걸어가세요. 저는 추천 길로 계속 당겨요. 대각선으로 움직이거나 되돌아가며 방향을 조절할 수 있어요. 랜드마크에 도착하면 선택이 기록돼요.',solve:`저는 ‘${q.options[q.recommended]}’을 추천해요. ${q.reason} 이 상황에 하나의 정답이 있는 것은 아니에요.`}[command];}
     if(stage==='reef')return state.reef.phase==='survey'
-        ?{hint:'흘러오는 방향 노트가 왼쪽 링에 들어오는 순간을 기다려 봐.',plan:'방향키나 WASD를 박자에 맞춰 눌러 봐. 놓쳐도 1초 뒤 처음부터 다시 시작해.',solve:'↑ → ↓ → ↑ 순서야. 다섯 박자를 따라가면 숨겨진 물길이 연결돼.'}[command]
+        ?{hint:'흘러오는 방향 노트가 왼쪽 링에 들어오는 순간을 기다려 봐.',plan:'방향키나 WASD를 박자에 맞춰 눌러 봐. 놓쳐도 1초 뒤 처음부터 다시 시작해.',solve:surveyOrder()+' 순서야. '+SURVEY_STEPS+'박자를 따라가면 숨겨진 물길이 연결돼.'}[command]
         :'우회하거나, 암초 사이를 통과하거나, 주변부터 살펴볼 수 있어.';
     if(stage==='map')return{hint:'당신이 만든 지도에 다음 장애물이 표시되어 있어요.',plan:'A/D 또는 좌우 방향키로 항로를 따라 배를 움직여 봐. 암초 앞에서는 새 항로를 고를 수 있어.',solve:`다음 구역은 ${nextCheckpoint(state).label}입니다. 항로를 따라가 보세요.`}[command];
     return '도움이 필요한 항구, 갈림길, 지도, 퍼즐에서 다시 불러 주세요.';
@@ -935,7 +957,34 @@ document.addEventListener('pointerdown',event=>{
 });
 $('#road-chat-close').addEventListener('click',()=>closeHelp());
 $('#road-help').addEventListener('click',showHelp);
-$('#road-restart').addEventListener('click',()=>{const b=openModal('새로운 여정');b.append(paragraph('지금까지의 Road 진행과 기록을 지우고 항구에서 다시 시작할까요?'),button('처음부터 시작',()=>{resetJourneyState();closeModal();save();render();}),button('계속하기',closeModal));});
+// "다시 시작" has to work over a dialogue, the compass choice or a tutorial. Those
+// use modal dialogs or a click guard, so a press on the button is caught by its
+// position before they see it, and the question opens in its own top-level dialog.
+const restartDialog=document.createElement('dialog');
+restartDialog.id='road-restart-dialog';restartDialog.className='road-restart-dialog';restartDialog.setAttribute('aria-labelledby','road-restart-title');
+restartDialog.innerHTML='<h2 id="road-restart-title">새로운 여정</h2><p>지금까지의 Road 진행과 기록을 지우고 항구에서 다시 시작할까요?</p><div class="road-restart-actions"><button type="button" data-restart-confirm>처음부터 시작</button><button type="button" data-restart-cancel>계속하기</button></div>';
+document.body.append(restartDialog);
+function openRestart(){if(restartDialog.open)return;keys.clear();restartDialog.showModal();restartDialog.querySelector('[data-restart-cancel]').focus();}
+restartDialog.querySelector('[data-restart-cancel]').addEventListener('click',()=>restartDialog.close());
+restartDialog.querySelector('[data-restart-confirm]').addEventListener('click',()=>{
+    restartDialog.close();
+    if(modal.open)closeModal();if(flowDialog.open)flowDialog.close();closeHelp(false);
+    resetJourneyState();save();render();
+});
+window.addEventListener('pointerdown',event=>{
+    const restart=$('#road-restart');
+    if(restartDialog.open||!root.classList.contains('screen-active')||!restart.getClientRects().length)return;
+    const r=restart.getBoundingClientRect();
+    if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)return;
+    event.preventDefault();event.stopImmediatePropagation();openRestart();
+    // The click that follows this press must not reach the dialogue or tutorial behind.
+    // If no click comes (a cancelled touch), stop waiting so a later click is not lost.
+    const swallow=click=>{click.preventDefault();click.stopImmediatePropagation();};
+    window.addEventListener('click',swallow,{capture:true,once:true});
+    setTimeout(()=>window.removeEventListener('click',swallow,{capture:true}),700);
+},true);
+// Keyboard activation (Enter/Space) still arrives as a click with no pointer.
+$('#road-restart').addEventListener('click',event=>{if(event.detail===0)openRestart();});
 $('#road-interact').addEventListener('click',interact);
 function render(){
     if(root.classList.contains('screen-active'))music.play(roadMusicTrack(state.stage));
@@ -1002,7 +1051,7 @@ function clearInput(){keys.clear();harborRoute=[];save();}
 window.addEventListener('blur',clearInput);window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',clearInput);window.addEventListener('resize',()=>{if(hasForestScene())positionForest();});
 function frame(time){
     const dt=Math.min((time-(lastTime||time))/1000,0.05);lastTime=time;
-    if(active()&&!modal.open&&(!flowDialog.open||state.voyageResult)&&!chatOpen&&(!harborTutorial.active||harborTutorial.allowsMovement)){
+    if(active()&&!modal.open&&!restartDialog.open&&(!flowDialog.open||state.voyageResult)&&!chatOpen&&(!harborTutorial.active||harborTutorial.allowsMovement)){
         animationTime+=dt;saveElapsed+=dt;const dx=Number(keys.has('right'))-Number(keys.has('left')),dy=Number(keys.has('down'))-Number(keys.has('up'));
         if(state.stage==='forest'){
             const before={...state.player},speed=state.harborRoom==='cabin'?250:210;
@@ -1068,23 +1117,44 @@ function frame(time){
                 if(voyageFx){voyageFx.t+=dt;if(voyageFx.t>=voyageFx.duration){const done=voyageFx;voyageFx=null;done.onDone?.();}}
                 const blocked=Boolean(voyageFx?.blocking)||!state.choices.length||Boolean(state.voyageResult&&!state.sailingToIsland);
                 const autoSail=Boolean(state.voyageResult&&!state.islandSighted&&!state.sailingToIsland);
-                const jx=autoSail?1:blocked?0:dx||stick.x,jy=autoSail?0:blocked?0:dy||stick.y;
+                // After the battle the ship sails on by itself for as long as the result
+                // talk lasts (the course keeps stretching ahead, the island out of sight).
+                // When the talk closes, the island is set just ahead and fades into view
+                // while the ship sails on about a second and eases to a stop before it.
+                if(autoSail&&islandStop===null){
+                    const total=explorationRoute(state.completedPaths).total;
+                    if(islandTalkDone){
+                        bringIslandNear(state,ISLAND_AHEAD+ISLAND_GLIDE);
+                        islandStop=explorationRoute(state.completedPaths).total-ISLAND_AHEAD;
+                    }else if(state.mapDistance>total-ISLAND_RUNWAY/2)bringIslandNear(state,ISLAND_RUNWAY);
+                    // Swap the route in place so the camera and wake carry on without a redraw jump.
+                    if(mapMotion)mapMotion.route=explorationRoute(state.completedPaths);
+                }
+                if(mapMotion&&state.voyageResult)mapMotion.islandReveal=autoSail&&islandStop===null?0:Math.min(1,(mapMotion.islandReveal??1)+dt/ISLAND_FADE);
+                // The last stretch to the island after the farewell eases to a stop too.
+                const arrive=state.sailingToIsland?explorationRoute(state.completedPaths).total-ISLAND_LANDING:null;
+                const left=islandStop!==null?islandStop-state.mapDistance:arrive!==null?arrive-state.mapDistance:Infinity;
+                const ease=left>ISLAND_EASE?1:left>.5?Math.max(.3,left/ISLAND_EASE):0;
+                const landing=arrive!==null&&left<=ISLAND_EASE;
+                const jx=autoSail?ease:landing?ease:blocked?0:dx||stick.x,jy=autoSail||landing?0:blocked?0:dy||stick.y;
                 if(autoSail){helm.gear=1;helm.lateral=0;}
                 helm.thrust=jx;helmPanel?.setStick(jx,jy);
                 const hit=updateHelm(helm,state,jy,dt),speed=helmSpeed(helm);
                 if(!isCelebrating(mapMotion)&&speed)advanceMap(state,Math.sign(speed),dt*Math.abs(speed),mapMotion?.width??800);
-                if(autoSail){
-                    const stop=explorationRoute(state.completedPaths).total-400;
-                    if(state.mapDistance>=stop){
-                        state.mapDistance=stop;state.mapFurthest=Math.min(state.mapFurthest,stop);
-                        state.islandSighted=true;helm.thrust=0;helmPanel?.release();if(mapMotion)mapMotion.courseReveal=explorationRoute(state.completedPaths).total;
-                    }
+                if(autoSail&&islandStop!==null&&state.mapDistance>=islandStop-.5){
+                    state.mapDistance=islandStop;state.mapFurthest=Math.min(state.mapFurthest,islandStop);
+                    islandStop=null;islandTalkDone=false;arrivalPause=ISLAND_PAUSE;
+                    state.islandSighted=true;helm.thrust=0;helmPanel?.release();
                 }
-                if(state.islandSighted&&pendingIslandDialogue){
+                // A short still moment with the island in view before anyone speaks.
+                if(state.islandSighted&&pendingIslandDialogue&&(arrivalPause-=dt)<=0){
                     const next=pendingIslandDialogue;pendingIslandDialogue=null;
-                    // Reveal the destination before the line announces it.
                     if(mapMotion)mapMotion.courseReveal=explorationRoute(state.completedPaths).total;
                     drawMap(dt);next();
+                }
+                if(arrive!==null&&state.mapDistance>=arrive-.5){
+                    state.mapDistance=arrive;helm.thrust=0;helmPanel?.release();
+                    if((landedFor+=dt)>=ISLAND_PAUSE){landedFor=0;state.sailingToIsland=false;save();document.dispatchEvent(new CustomEvent('voyage-arrived',{detail:{result:state.voyageResult}}));}
                 }
                 voyageTriggers(dt);
                 if(sailTutorial.active){
@@ -1105,10 +1175,6 @@ function frame(time){
                 else if(!voyageFx)interact();else drawMap(dt);
             }
             else drawMap(dt);
-            // Getting close to the star island is enough to arrive.
-            if(state.sailingToIsland&&state.mapDistance>=explorationRoute(state.completedPaths).total-160){
-                state.sailingToIsland=false;save();document.dispatchEvent(new CustomEvent('voyage-arrived',{detail:{result:state.voyageResult}}));
-            }
         }
         else if(state.stage==='reef'){
             const previous=state.reef.phase;
@@ -1125,7 +1191,7 @@ function frame(time){
         if(saveElapsed>0.5){saveElapsed=0;save();}
     }if(active()&&harborTutorial.active)harborTutorial.update();requestAnimationFrame(frame);
 }
-export function enterRoad(){root.classList.replace('screen','screen-active');keys.clear();render();if(!flowDialog.open)view.focus({preventScroll:true});if(state.stage==='forest'&&state.harborRoom==='deck'&&!state.harborTutorialDone){harborRoute=[];harborTutorial.start();}}
+export function enterRoad(){state.startedAt??=Date.now();root.classList.replace('screen','screen-active');keys.clear();render();if(!flowDialog.open)view.focus({preventScroll:true});if(state.stage==='forest'&&state.harborRoom==='deck'&&!state.harborTutorialDone){harborRoute=[];harborTutorial.start();}}
 export function exitRoad(){harborTutorial.stop();sailTutorial.stop();closeHelp(false);root.classList.replace('screen-active','screen');keys.clear();if(modal.open)closeModal();if(flowDialog.open)flowDialog.close();save();}
 export function getCurrentRoadBattleBackground(kind=roadBattleKind(state)){
     return kind==='mole'?'./images/battle/battle_bg_sand_night.png':'./images/battle/battle_bg_deck_night.png';
@@ -1136,14 +1202,16 @@ export const journeyTokens={get tokens(){return state.tokens;},set tokens(value)
 export function saveJourneyTokens(){save();updateResources();}
 export function returnFromTutorial(result){
     const completed=finishMapTutorial(state,result);save();enterRoad();
-    if(completed&&state.compassVoyage)talk(VOYAGE_DIALOGUE.rescue,()=>compassChoice('rescue',index=>{
+    if(!completed||!state.compassVoyage)return;
+    // The captives on the islet call out first, then the rescue talk begins.
+    startFx('plea',2.4,{onDone:()=>talk(VOYAGE_DIALOGUE.rescue,()=>compassChoice('rescue',index=>{
         mapMotion=null;save();render();
         // Survivors climb aboard, or their ship is patched up with our materials.
         if(index===0)startFx('board',2.6);
         else if(index===1)startFx('repair',3.4,{onDone:()=>{state.wreckRepaired=true;save();}});
-    }));
+    }))});
 }
-export function getEndingJourney(){return {choices:state.choices,events:state.events,battles:state.battleHistory||[],notes:state.notes,completed:state.completed,pondTrail:state.pondTrail,climbTrail:state.climbTrail,tokens:state.tokens,compassVoyage:state.compassVoyage};}
+export function getEndingJourney(){return {choices:state.choices,events:state.events,battles:state.battleHistory||[],notes:state.notes,completed:state.completed,pondTrail:state.pondTrail,climbTrail:state.climbTrail,tokens:state.tokens,compassVoyage:state.compassVoyage,startedAt:state.startedAt};}
 export function saveBattleChoice(turn){state.battleHistory??=[];if(!state.battleHistory.includes(turn))state.battleHistory.push(turn);save();}
 export function restartJourney(){resetJourneyState();save();enterRoad();}
 export function getVoyageCriterion(){return state.voyageCriterion;}
@@ -1153,4 +1221,4 @@ export function beginVoyage(criterion){
 }
 save();render();requestAnimationFrame(frame);
 
-function resetJourneyState(){voyageUI.stop();sailTutorial.stop();helm=createHelm();voyageFx=null;stormTalkWait=0;pendingIslandDialogue=null;stick={x:0,y:0};harborTutorial.stop();music.reset();state=freshState();document.dispatchEvent(new Event('journey-restarted'));}
+function resetJourneyState(){voyageUI.stop();sailTutorial.stop();helm=createHelm();voyageFx=null;pirateZoomK=null;stormTalkWait=0;pendingIslandDialogue=null;islandTalkDone=false;islandStop=null;arrivalPause=0;landedFor=0;stick={x:0,y:0};harborTutorial.stop();music.reset();state=freshState();document.dispatchEvent(new Event('journey-restarted'));}

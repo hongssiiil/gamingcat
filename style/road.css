@@ -195,6 +195,22 @@
     pointer-events:none;
 }
 #Road.road-forest-scene .road-header>div:first-child { display:none; }
+/* "다시 시작" stays above the tutorial's dimmed layer so it reads as usable. */
+#Road:has(.harbor-guide) .road-header { z-index:2450; }
+/* The restart question opens over everything as its own parchment window. */
+.road-restart-dialog { max-width:min(420px,calc(100vw - 32px)); padding:18px 22px; border:22px solid transparent; border-image:url('../images/road/Dialogue_UI.png') 80 110 fill / 22px / 0 stretch; background:#e5cda6; background-clip:padding-box; color:#392c20; font-family:var(--game-font-body); text-align:center; image-rendering:pixelated; }
+.road-restart-dialog::backdrop { background:#050c10b3; }
+.road-restart-dialog h2 { margin:0 0 10px; font:20px var(--game-font-emphasis,var(--game-font-body)); color:#38291c; }
+.road-restart-dialog p { margin:0 0 18px; font-size:16px; line-height:1.6; word-break:keep-all; }
+.road-restart-actions { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+.road-restart-actions button {
+    min-height:44px; padding:10px 18px; border:3px solid #463622; border-radius:0; background:#735b3b; color:#f0dfb7; font:16px var(--game-font-body); cursor:pointer;
+    box-shadow:inset 2px 2px #b79a64,inset -2px -2px #51402a,0 3px 0 #2c251c;
+    clip-path:polygon(3px 0,calc(100% - 3px) 0,calc(100% - 3px) 3px,100% 3px,100% calc(100% - 3px),calc(100% - 3px) calc(100% - 3px),calc(100% - 3px) 100%,3px 100%,3px calc(100% - 3px),0 calc(100% - 3px),0 3px,3px 3px);
+}
+.road-restart-actions button:hover { background:#876d47; color:#fff0ca; }
+.road-restart-actions button:active { translate:0 2px; box-shadow:inset 2px 2px #493a28,inset -2px -2px #a38758; }
+.road-restart-actions button:focus-visible { outline:none; border-color:#f0d28f; }
 #Road.road-forest-scene .road-resources { gap:12px; pointer-events:auto; }
 #Road.road-forest-scene #road-token {
     padding:12px 14px;
@@ -305,6 +321,10 @@ body:has(#Road.screen-active) .screen-navigation button:focus-visible { outline:
 #Road.road-forest-scene .road-help { left:auto; right:24px; bottom:20px; z-index:20; }
 #Road .road-controls { right:auto; left:24px; }
 #Road.road-chat-open .road-controls { visibility:hidden; }
+/* Touch and narrow screens move by tapping the map, so the arrow/E pad is hidden. */
+@media(pointer:coarse),(max-width:1024px) {
+    #Road .road-controls { display:none; }
+}
 #Road .road-chat-panel {
     position:absolute;
     right:24px;
@@ -585,7 +605,7 @@ body:has(#Road.screen-active) .screen-navigation button:focus-visible { outline:
 #Road .intro-paper.is-inking::after { animation:intro-ink-spread .36s steps(5,end) forwards; }
 #Road .intro-icon { display:block;width:64px;height:64px;margin:0 auto 12px;image-rendering:pixelated; }
 #Road .intro-caption { margin:0 0 14px;color:#765634;font-size:13px;letter-spacing:2px; }
-#Road .intro-title { margin:0 auto 18px;color:#38291c;font:clamp(22px,3vw,30px)/1.65 var(--game-font-body);text-shadow:1px 1px #fae9bf;word-break:keep-all; }
+#Road .intro-title { margin:0 auto 18px;color:#38291c;font:clamp(22px,3vw,30px)/1.65 var(--game-font-body);text-shadow:none;word-break:keep-all; }
 #Road .intro-title span { display:block; }
 #Road .intro-subtitle { margin:0 auto 20px;color:#61452c;font:15px/1.7 var(--game-font-body);word-break:keep-all; }
 #Road .intro-warning { color:#793e2d;font:16px/1.7 var(--game-font-body);}
@@ -657,11 +677,11 @@ body:has(#Road.screen-active) .screen-navigation button:focus-visible { outline:
 }
 #Road #road-modal[data-layout="sign"] #road-modal-body>.road-sign-inscription {
     margin:28px 0 18px;padding-bottom:24px;text-align:center;font:bold clamp(14px,2.5vw,23px)/1.8 var(--game-font-emphasis);
-    color:#f2d798;text-shadow:2px 2px #302016;border-bottom:3px solid #372519;box-shadow:0 1px #a07543;
+    color:#f2d798;text-shadow:none;border-bottom:3px solid #372519;box-shadow:0 1px #a07543;
 }
 #Road .road-sign-inscription span { display:block; }
 #Road #road-modal[data-layout="sign"] .road-sign-form { display:flex;flex-direction:column;align-items:center;gap:15px; }
-#Road .road-sign-label { margin:0;font:bold 15px var(--game-font-emphasis);color:#e7c787;text-shadow:1px 1px #302016; }
+#Road .road-sign-label { margin:0;font:bold 15px var(--game-font-emphasis);color:#e7c787;text-shadow:none; }
 #Road .road-password-slots { display:flex;gap:12px; }
 #Road #road-modal[data-layout="sign"] .road-password-slots input {
     box-sizing:border-box;width:62px;height:62px;min-width:0;padding:0;text-align:center;border:3px solid #342419;border-radius:0;
@@ -672,7 +692,7 @@ body:has(#Road.screen-active) .screen-navigation button:focus-visible { outline:
 #Road .road-password-slots input::placeholder { color:#987f55; }
 #Road #road-modal[data-layout="sign"] .road-sign-submit {
     width:auto;min-width:130px;margin:4px 0 0;padding:10px 24px;background:#91703d;color:#fff0bf;border:3px solid #35291b;border-radius:0;
-    box-shadow:inset 2px 2px #c5a467,inset -2px -2px #5c4528,0 4px #251b13;font:bold 16px var(--game-font-emphasis);text-shadow:1px 1px #47311d;
+    box-shadow:inset 2px 2px #c5a467,inset -2px -2px #5c4528,0 4px #251b13;font:bold 16px var(--game-font-emphasis);text-shadow:none;
 }
 #Road #road-modal[data-layout="sign"] .road-sign-submit:hover { transform:translateY(1px);filter:none;background:#a08047; }
 #Road #road-modal[data-layout="sign"] .road-sign-submit:active { transform:translateY(2px);box-shadow:inset 2px 2px #5c4528,0 2px #251b13; }
@@ -728,7 +748,7 @@ body:has(#Road.screen-active) .screen-navigation button:focus-visible { outline:
 /* Functional road controls use carved, stepped pixel edges; map stamps stay unframed. */
 #Road :is(.road-actions button,.road-controls button,.intro-paper button,#road-modal-body>button,.road-sign-submit,.road-notebook,.road-puzzle-titlebar button,#road-modal-close,#road-restart,#road-chat-close,#road-chat-send,.road-ink-pause,.road-explore-move,.road-explore-action) {
     border:3px solid #463622; border-image:none; border-radius:0;
-    background:#735b3b; color:#f0dfb7; text-shadow:1px 1px #3b2e21;
+    background:#735b3b; color:#f0dfb7; text-shadow:none;
     box-shadow:inset 2px 2px #b79a64,inset -2px -2px #51402a,0 3px 0 #2c251c;
     clip-path:polygon(3px 0,calc(100% - 3px) 0,calc(100% - 3px) 3px,100% 3px,100% calc(100% - 3px),calc(100% - 3px) calc(100% - 3px),calc(100% - 3px) 100%,3px 100%,3px calc(100% - 3px),0 calc(100% - 3px),0 3px,3px 3px);
     image-rendering:pixelated; transition:none;

@@ -11,7 +11,7 @@ dialog.innerHTML=`<div class="opening-scene"><canvas width="1672" height="941" r
 <section class="opening-dialogue" aria-label="컷씬 대화" hidden>
  <div class="opening-portrait-frame"><img class="opening-portrait" alt=""></div>
  <div class="opening-dialogue-copy" aria-live="polite" aria-atomic="true"><h2 class="opening-speaker"></h2><p class="opening-line"></p></div>
- <button type="button" class="opening-next" aria-label="다음 대사" aria-keyshortcuts="Space Enter">Space / Enter <span aria-hidden="true">▼</span></button>
+ <button type="button" class="opening-next" aria-label="다음 대사" aria-keyshortcuts="Space Enter">확인 [Enter] <span aria-hidden="true">▼</span></button>
 </section>
 <button type="button" class="opening-skip" autofocus>건너뛰기</button>`;
 document.body.append(dialog);
@@ -45,7 +45,7 @@ const lines=[
  {
   "speaker": "티니",
   "portrait": "cat/cat_front.png",
-  "text": "아직은 모르지. 어디서 멈추고, 어느 쪽으로 돌아갈지에 따라 달라질 테니까."
+  "text": "아직은 모르지. 너가 어디서 멈추고, 어디로 돌아갈지에 따라 달라질 테니까."
  },
  {
   "speaker": "플레이어",
@@ -55,7 +55,7 @@ const lines=[
  {
   "speaker": "티니",
   "portrait": "cat/cat_front.png",
-  "text": "내가 함께 갈게. 혼자 나가는 바다는 아니니까."
+  "text": "내가 함께 갈게. 혼자하는 항해는 아닐거야."
  },
  {
   "speaker": "플레이어",

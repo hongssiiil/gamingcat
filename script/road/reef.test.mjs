@@ -4,7 +4,9 @@ import {freshState,choose,advanceMap,restoreState,solvePuzzle,pressPondStone,pre
 import {createExplorationMotion,mapEncounter,sampleExploration,explorationScale,SAILING_SPEED} from './exploration.js';
 import {openNodePuzzle,completeNodePuzzle,cancelNodePuzzle} from './puzzle-flow.js';
 import {enterReef,selectReef,playReefNote,returnToReef,sailReefChannel,advanceReef,reefGeometry,reefMapPoint,moveReefBoat,reefRecommendation,reefMarkers,reefChoiceMarkers,reefSurveyPath,reefCamera,reefSailingPath,reefSailingProgress,sampleReefPath,reefReturnCameraX,sailingMapRoute} from './reef.js';
-import {SURVEY_NOTES,noteTime} from './reef-rhythm.js';
+import {surveyNotes,noteTime} from './reef-rhythm.js';
+// Notes are random per round: read them from the rhythm, and pick a wrong one when needed.
+const wrong=(state,i)=>['up','right','down','left'].find(d=>d!==surveyNotes(state.reef.rhythm)[i]);
 function encounter(lane=1,zoom=false){
     const state=freshState();state.stage='fork';state.voyageCriterion='safety';
     for(let i=0;i<5;i++){state.fork.lane=lane;state.fork.progress=1;choose(state);}
@@ -15,7 +17,7 @@ function encounter(lane=1,zoom=false){
 function sail(state){for(let i=0;i<600&&state.stage==='reef';i++)advanceReef(state,1/60);assert.equal(state.stage,'map');}
 function tick(state,seconds){while(seconds>1e-9){const dt=Math.min(.05,seconds);advanceReef(state,dt);seconds-=dt;}}
 function finishSurvey(state){
-    for(const [i,direction] of SURVEY_NOTES.entries()){
+    for(const [i,direction] of surveyNotes(state.reef.rhythm).entries()){
         tick(state,noteTime(i)-state.reef.rhythm.elapsed);assert.equal(playReefNote(state,direction),'hit');
     }
     assert.equal(state.reef.phase,'survey');tick(state,.79);assert.equal(state.reef.phase,'survey');
@@ -52,7 +54,7 @@ test('channel requires the original puzzle and resumes in the narrow passage aft
 });
 test('survey retries after a wrong beat and sails out without another choice',()=>{
     let s=encounter();s.voyageCriterion='discovery';assert(selectReef(s,'survey'));
-    assert.equal(playReefNote(s,'left'),'early');tick(s,noteTime(0)-s.reef.rhythm.elapsed);assert.equal(playReefNote(s,'left'),'miss');
+    assert.equal(playReefNote(s,'left'),'early');tick(s,noteTime(0)-s.reef.rhythm.elapsed);assert.equal(playReefNote(s,wrong(s,0)),'miss');
     assert.deepEqual(s.completed,[]);assert.equal(s.reef.phase,'survey');
     s=restoreState(JSON.stringify(s));assert.equal(s.reef.rhythm.status,'retry');tick(s,1);
     finishSurvey(s);
@@ -185,21 +187,21 @@ test('manual position, zoom and actual wake survive reload and sailing starts at
 test('each successful beat moves the boat with the revealed path, including a smooth retry and reload',()=>{
     let s=encounter();steer(s,'survey');
     const start={...s.reef.boat};tick(s,.5);assert.deepEqual(s.reef.boat,{x:start.x,y:start.y,angle:sampleReefPath(s.reef.surveyPath,0).angle});
-    tick(s,noteTime(0)-s.reef.rhythm.elapsed);assert.equal(playReefNote(s,'up'),'hit');tick(s,.2);
+    tick(s,noteTime(0)-s.reef.rhythm.elapsed);assert.equal(playReefNote(s,surveyNotes(s.reef.rhythm)[0]),'hit');tick(s,.2);
     assert(s.reef.rhythm.reveal>0&&s.reef.rhythm.reveal<=1);
     assert(Math.hypot(s.reef.boat.x-start.x,s.reef.boat.y-start.y)>0);
-    assert.deepEqual(s.reef.boat,sampleReefPath(s.reef.surveyPath,s.reef.rhythm.reveal/5));
+    assert.deepEqual(s.reef.boat,sampleReefPath(s.reef.surveyPath,s.reef.rhythm.reveal/surveyNotes(s.reef.rhythm).length));
     tick(s,noteTime(1)-s.reef.rhythm.elapsed-.1);
-    const before={...s.reef.boat};assert.equal(playReefNote(s,'left'),'miss');assert.deepEqual(s.reef.boat,before);
+    const before={...s.reef.boat};assert.equal(playReefNote(s,wrong(s,1)),'miss');assert.deepEqual(s.reef.boat,before);
     tick(s,.5);s=restoreState(JSON.stringify(s));tick(s,.5);
     assert(Math.hypot(s.reef.boat.x-start.x,s.reef.boat.y-start.y)<1e-6);
     // The boat sails at a steady speed, so on the half-beat pickup it may trail
     // the hits briefly; it always moves forward and never passes them.
     let last=0;
-    for(const [i,key] of SURVEY_NOTES.entries()){
+    for(const [i,key] of surveyNotes(s.reef.rhythm).entries()){
         tick(s,noteTime(i)-s.reef.rhythm.elapsed);assert.equal(playReefNote(s,key),'hit');tick(s,.1);
         assert(s.reef.rhythm.reveal>last&&s.reef.rhythm.reveal<=i+1);last=s.reef.rhythm.reveal;
-        assert.deepEqual(s.reef.boat,sampleReefPath(s.reef.surveyPath,s.reef.rhythm.reveal/5));
+        assert.deepEqual(s.reef.boat,sampleReefPath(s.reef.surveyPath,s.reef.rhythm.reveal/surveyNotes(s.reef.rhythm).length));
     }
     sail(s);assert.equal(s.reef.choice,'survey');assert.equal(s.mapDistance,reefGeometry(s).to);
 });

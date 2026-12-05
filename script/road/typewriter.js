@@ -10,6 +10,8 @@ function complete(element) {
 }
 function reveal(event) {
     if (event.type === 'keydown' && (!['Enter', ' '].includes(event.key) || event.isComposing)) return;
+    // Clicks in the restart question belong to it, not to the line being typed behind it.
+    if (event.target.closest?.('#road-restart-dialog')) return;
     let found = false;
     for (const element of active.keys()) {
         if (element.isConnected && element.getClientRects().length) found = true;

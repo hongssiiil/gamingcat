@@ -1,5 +1,5 @@
 import { REEF_CHOICES, reefRecommendation,reefTitle,reefSolvedLine } from './reef.js';
-import {SURVEY_NOTES,NOTE_SYMBOLS,RHYTHM_LEAD_IN,noteTime} from './reef-rhythm.js';
+import {surveyNotes,SURVEY_STEPS,NOTE_SYMBOLS,RHYTHM_LEAD_IN,noteTime} from './reef-rhythm.js';
 
 const node=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls;if(text)n.textContent=text;return n;};
 export function reefPanel(state,{back,note=()=>{}}){
@@ -17,7 +17,7 @@ export function reefPanel(state,{back,note=()=>{}}){
         if(state.reef.phase==='survey'){
             const track=node('div','road-reef-rhythm');track.setAttribute('role','img');
             track.append(node('span','road-reef-target'));
-            SURVEY_NOTES.forEach(direction=>track.append(node('span','road-reef-note',NOTE_SYMBOLS[direction])));
+            surveyNotes(state.reef.rhythm).forEach(direction=>track.append(node('span','road-reef-note',NOTE_SYMBOLS[direction])));
             const feedback=node('div','road-reef-feedback');feedback.setAttribute('role','status');
             panel.append(track,feedback);
             const controls=node('div','road-reef-pad');controls.setAttribute('role','group');controls.setAttribute('aria-label','해류 방향 입력');
@@ -54,6 +54,6 @@ export function updateReefRhythm(panel,state){
     if(feedback.textContent!==message)feedback.textContent=message;
     const line=panel.querySelector('.road-reef-line'),said=rhythm.status==='clear'?reefSolvedLine(state):'해류에 맞춰 방향키를 눌러 흐름을 타자!';
     if(line&&line.textContent!==said)line.textContent=said;
-    const label=`해류 트랙, ${rhythm.hits} / 5 성공, ${rhythm.status==='retry'?'1초 뒤 다시 시작':rhythm.status==='clear'?'물길 발견':NOTE_SYMBOLS[SURVEY_NOTES[rhythm.hits]]+' 방향 입력'}`;
+    const label=`해류 트랙, ${rhythm.hits} / ${SURVEY_STEPS} 성공, ${rhythm.status==='retry'?'1초 뒤 다시 시작':rhythm.status==='clear'?'물길 발견':NOTE_SYMBOLS[surveyNotes(rhythm)[rhythm.hits]]+' 방향 입력'}`;
     if(track.getAttribute('aria-label')!==label)track.setAttribute('aria-label',label);
 }
