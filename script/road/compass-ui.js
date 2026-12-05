@@ -1,3 +1,4 @@
+import { typeText } from './typewriter.js';
 import { starSprite } from './pixel-stars.js';
 const node=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls;if(text)n.textContent=text;return n;};
 // Free spin speed of the needle (degrees per second) while no star is picked.
@@ -42,7 +43,7 @@ export function createVoyageUI(dialog){
         const {card,copy,speak}=tinyCard(),speaker=node('h2','opening-speaker'),line=node('p','opening-line');copy.setAttribute('aria-live','polite');copy.append(speaker,line);
         const next=node('button','opening-next');next.type='button';next.setAttribute('aria-keyshortcuts','Space Enter');card.append(next);
         const draw=()=>{
-            const [who,text]=lines[index];speaker.textContent=who;line.textContent=text;speak(who);
+            const [who,text]=lines[index];speaker.textContent=who;typeText(line,text);speak(who);
             const named=index===lines.length-1&&lastLabel!=='다음',arrow=node('span','','▼');arrow.setAttribute('aria-hidden','true');
             next.textContent=(named?lastLabel:'확인')+' [Enter] ';next.append(arrow);
             next.setAttribute('aria-label',named?lastLabel:'다음 대사');onLine(index);

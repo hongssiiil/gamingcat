@@ -70,6 +70,7 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         }
     }
     function text(value,x,y,size=12,color=INK,weight='normal',align='left'){
+        if(value==='북쪽 정박지'){ctx.save();ctx.font=size+'px '+BODY_FONT;ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='top';ctx.fillText(value,x,y);ctx.restore();return;}
         const m=ctx.getTransform(),scale=Math.hypot(m.a,m.b);
         let label=labels[labelIndex++];
         if(!label){label=document.createElement('span');labels.push(label);textLayer.append(label);}
@@ -515,7 +516,7 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         }
         if(fx.kind==='bubbles'){
             for(const line of STORM_BUBBLES)if(fx.t>=line.from&&fx.t<line.to){
-                ctx.save();ctx.globalAlpha=line.to-fx.t<.3?.5:1;bubble(sx,sy,line.who,line.text);ctx.restore();
+                bubble(sx,sy,line.who,line.text);
             }
         }
     }
@@ -661,7 +662,7 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         const travelled=sailingMapRoute(state),head=sampleExploration(travelled,state.mapFurthest);
         sailingLine([...travelled.points.filter(p=>p.distance<state.mapFurthest).map(p=>[p.x,p.y]),[head.x,head.y]],project);
         ctx.globalAlpha=1;
-        if(state.compassVoyage&&!reefMode&&motion.helm)voyageHazardLayer(state,motion,route,project,reveal);
+        if(state.compassVoyage&&!state.voyageResult&&!reefMode&&motion.helm)voyageHazardLayer(state,motion,route,project,reveal);
         const drawNode=(node,x,y)=>{
             if(node.index===0){
                 reefRocks(x,y,camera.sx,camera.sy);
@@ -692,11 +693,7 @@ export function createInkMap(canvas,{width=800,height=480}={}){
                 ctx.save();ctx.filter='brightness(.48)';sprite(checkpoint.id==='tutorial'?'mole':'wolf',x+3,y+5,52);ctx.restore();
                 warningMarker(x+3,y-92,true,motion.time);
             }else{
-                // The storm hangs over the route and drifts gently until it is passed.
-                const drift=Math.round(Math.sin(motion.time*1.6)*2);
-                // The cloud sits over the island (its art spans y-107…y-3), not under it.
-                ctx.save();ctx.imageSmoothingEnabled=false;drawStormIcon(ctx,Math.round(x)-32+drift,Math.round(y)-164,2);ctx.restore();
-                warningMarker(x+44,y-136,false,motion.time);
+                // Storm is drawn above the remaining map artwork below.
             }
         };
         for(const node of route.nodes){
@@ -734,6 +731,15 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         const px=px0+shake;
         ship(px,py,motion.time,reefMode?p.angle??0:motion.direction<0?Math.PI:0);
         if(scenes)voyageOverlay(state,motion,route,project,[px,py]);
+        if(!state.completed.includes('climb')){
+            const node=route.nodes[2];
+            if(node&&(!state.compassVoyage||reveal>=node.distance-90)){
+                const [x,y]=project(node);
+                ctx.save();ctx.imageSmoothingEnabled=false;
+                drawStormIcon(ctx,Math.round(x)-32,Math.max(100,Math.round(y)-112),2);
+                warningMarker(x+44,Math.max(110,y-96),false,motion.time);ctx.restore();
+            }
+        }
         if(steering?.flash>0){
             const rise=(.8-steering.flash)*18;
             ctx.save();ctx.globalAlpha=Math.min(1,steering.flash*2);text('쿵!',px,py-48-rise,16,'#8a2a1a','bold','center');ctx.restore();
@@ -745,7 +751,7 @@ export function createInkMap(canvas,{width=800,height=480}={}){
             // Like "!적을 만났다!", briefly announce the obstacle as the map zooms in.
             const key=state.reef.nodeId+':'+(state.reef.trail?.[0]??[]).join(',');
             if(state.reef.phase==='zoom'&&reefBanner.key!==key)reefBanner={key,start:motion.time};
-            if(reefBanner.key===key&&['zoom','choice'].includes(state.reef.phase)&&motion.time-reefBanner.start<REEF_BANNER_SECONDS)dangerBanner(W*.68,W<600?52:54,false,reefTitle(state));
+            if(reefBanner.key===key&&['zoom','choice'].includes(state.reef.phase)&&motion.time-reefBanner.start<REEF_BANNER_SECONDS)dangerBanner(W*.68,60,false,reefTitle(state),state.reef.nodeId===3?'폭풍우다!':null);
         }
         if(reefMode&&state.reef.phase!=='zoom'){
             text(state.reef.phase==='choice'&&!state.compassVoyage?'[W][A][S][D] / 방향키로 물길 선택':'',W/2,447,12,'#6b5133','normal','center');

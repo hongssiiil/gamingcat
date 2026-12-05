@@ -40,6 +40,14 @@ export const FURNITURE = [
     [5,725,1050,75,105],[5,715,1330,70,98],[5,650,1420,70,98],
     [4,485,695,60,100],[3,550,680,260,158],[7,724,686,32,63]
 ];
+export const CABIN_EASTER_EGGS = [
+    {id:'cabin-desk-note',room:'cabin',x:660,y:735,site:'책상 위 쪽지',interactionBox:[550,680,260,158],paper:[641,710,32,38],foundDepth:840,
+        easterEgg:{text:'고양이는 왜 이렇게 귀여울까.\n-누군가 휘갈겨 놓은 쪽지'}},
+    {id:'cabin-fur-note',room:'cabin',x:799,y:588,site:'선실 나무통',interactionBox:[767,540,64,96],paper:[783,558,32,38],foundDepth:638,
+        easterEgg:{icon:'cat-fur',name:'고양이 털',text:'고양이 한글의 털'}},
+    {id:'cabin-claw-note',room:'cabin',x:233,y:1300,site:'선실 아래쪽 나무통',interactionBox:[200,1250,66,100],paper:[217,1270,32,38],foundDepth:1352,
+        easterEgg:{icon:'cat-claw',name:'고양이 발톱',text:'고양이의 발톱'}},
+];
 const deckGround = [
     [[35,187],[689,187],[689,738],[35,738]],
     [[660,448],[1228,448],[1228,519],[660,519]],
@@ -65,7 +73,7 @@ export function harborCanWalk(x,y,room='deck'){
         return ground.some(p=>pointInPolygon(px,py,p))&&!boxes.some(([a,b,w,h])=>px>=a&&px<=a+w&&py>=b&&py<=b+h);
     });
 }
-export function harborTargets(room){return [...HARBOR_CONTAINERS,CHEST,CABIN_ENTRY,CABIN_EXIT].filter(t=>t.room===room);}
+export function harborTargets(room){return [...HARBOR_CONTAINERS,CHEST,CABIN_ENTRY,CABIN_EXIT,...CABIN_EASTER_EGGS].filter(t=>t.room===room);}
 export function nearbyHarborTarget(player,room='deck'){
     let result=null,distance=Infinity;
     for(const target of harborTargets(room)){
