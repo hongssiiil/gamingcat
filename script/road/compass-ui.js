@@ -1,18 +1,9 @@
 import { typeText } from './typewriter.js';
-import { starSprite } from './pixel-stars.js';
+import { starSprite, STAR_THEMES } from './pixel-stars.js';
+export { STAR_THEMES };
 const node=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls;if(text)n.textContent=text;return n;};
 // Free spin speed of the needle (degrees per second) while no star is picked.
 export const COMPASS_SPIN=170;
-// Each star name gets a light that matches its mood; shapes and motion differ
-// as well as color, so the stars stay distinct without relying on hue alone.
-export const STAR_THEMES={
-    개척:'blaze',돌파:'blaze',
-    정착:'hearth',정박:'hearth',같아:'hearth',
-    자유:'wind',출항:'wind',
-    통과:'thread',우회:'tide',해류:'current',
-    동행:'kin',지원:'sprout',
-    달라졌어:'shift','아직 모르겠어':'mist',
-};
 // Stars fan out above the compass so the dialogue card below stays clear.
 export const STAR_ANGLES=[-60,0,60];
 export function compassArt(){

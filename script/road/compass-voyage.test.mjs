@@ -64,6 +64,6 @@ test('voyage constellation records how each obstacle was crossed and the battle 
  const s=freshState();startCompassVoyage(s);for(const q of COMPASS_CHOICES)recordCompassChoice(s,q.id,1);
  s.events.push({type:'reef-complete',nodeId:1,label:'북쪽 우회'},{type:'reef-complete',nodeId:3,label:'폭풍우 퍼즐'});
  const scenes=endingScenes({...s,compassVoyage:true,battles:[{playerChoice:'일반 공격',result:'victory'}]},'victory');
- assert.equal(scenes[1].summary,'우회 · 북쪽 우회');assert.equal(scenes[3].summary,'돌파 · 폭풍우 퍼즐');
+ assert.equal(scenes[1].summary,'우회 · 북쪽 우회');assert.equal(scenes[3].summary,'돌파 퍼즐 · 폭풍우 퍼즐');
  assert.equal(scenes[4].scene,'해적 전투');assert.equal(scenes[4].summary,'해적 전투에서 승리했어요.');
 });
