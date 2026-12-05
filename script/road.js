@@ -586,10 +586,23 @@ function renderMap(summary=false){
     resize();mapResizeObserver=new ResizeObserver(resize);mapResizeObserver.observe(viewport);syncHelm();
 }
 // While the coconut pirates throw rocks the chart eases in on the ship and the
-// pirates (in ink-map's camera, like the reef close-ups), then eases back out.
-function volleyZoom(){
-    const fx=voyageFx?.kind==='volley'?voyageFx:null;if(!fx)return 1;
-    const k=Math.max(0,Math.min(1,fx.t/1.1,(fx.duration-fx.t)/.9)),e=k*k*(3-2*k);
+// pirates (in ink-map's camera, like the reef close-ups). It stays close through
+// the battle and the captives' rescue choice, and eases back out only once that
+// choice (and its boarding/repair scene) is over.
+let pirateZoomK=null;
+function pirateSceneHeld(){
+    if(!state.compassVoyage||!state.volleySeen)return false;
+    return rescueChoice()===undefined||['board','repair'].includes(voyageFx?.kind);
+}
+function volleyZoom(dt=0){
+    const fx=voyageFx?.kind==='volley'?voyageFx:null;
+    if(fx)pirateZoomK=Math.max(pirateZoomK??0,Math.min(1,fx.t/1.1));
+    else{
+        const target=pirateSceneHeld()?1:0;
+        if(pirateZoomK===null)pirateZoomK=target;
+        else pirateZoomK=target>pirateZoomK?Math.min(target,pirateZoomK+dt/1.1):Math.max(target,pirateZoomK-dt/.9);
+    }
+    const k=pirateZoomK,e=k*k*(3-2*k);
     return 1+.6*e;
 }
 function drawMap(dt=0){
@@ -600,7 +613,7 @@ function drawMap(dt=0){
         const target=courseRevealTarget(state);
         mapMotion.courseReveal??=Math.min(target,state.mapFurthest);
         mapMotion.courseReveal=Math.min(target,Math.max(mapMotion.courseReveal,mapMotion.courseReveal+320*dt));
-        mapMotion.helm=helm;mapMotion.fx=voyageFx;mapMotion.zoom=volleyZoom();movePirate(dt);
+        mapMotion.helm=helm;mapMotion.fx=voyageFx;mapMotion.zoom=volleyZoom(dt);movePirate(dt);
     }
     if(state.stage==='reef'){
         mapRenderer.drawReef(state,mapMotion);
@@ -1119,4 +1132,4 @@ export function beginVoyage(criterion){
 }
 save();render();requestAnimationFrame(frame);
 
-function resetJourneyState(){voyageUI.stop();sailTutorial.stop();helm=createHelm();voyageFx=null;stormTalkWait=0;stick={x:0,y:0};harborTutorial.stop();music.reset();state=freshState();document.dispatchEvent(new Event('journey-restarted'));}
+function resetJourneyState(){voyageUI.stop();sailTutorial.stop();helm=createHelm();voyageFx=null;pirateZoomK=null;stormTalkWait=0;stick={x:0,y:0};harborTutorial.stop();music.reset();state=freshState();document.dispatchEvent(new Event('journey-restarted'));}

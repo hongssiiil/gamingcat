@@ -36,7 +36,7 @@ export function createVoyageUI(dialog){
     function reset(mode){cancel();running=true;dialog.replaceChildren();dialog.dataset.voyage=mode;delete dialog.dataset.intro;}
     function finish(){running=false;cancel();cancel=()=>{};advance=()=>{};dialog.close();delete dialog.dataset.voyage;}
     function show(){if(!dialog.open)dialog.showModal();}
-    // A Tiny/player dialogue card with the cutscene's "Space / Enter ▼" prompt.
+    // A Tiny/player dialogue card with the cutscene's "확인 [Enter] ▼" prompt.
     function talkCard(lines,onDone,lastLabel='다음',onLine=()=>{}){
         let index=0;
         const {card,copy,speak}=tinyCard(),speaker=node('h2','opening-speaker'),line=node('p','opening-line');copy.setAttribute('aria-live','polite');copy.append(speaker,line);
@@ -44,7 +44,7 @@ export function createVoyageUI(dialog){
         const draw=()=>{
             const [who,text]=lines[index];speaker.textContent=who;line.textContent=text;speak(who);
             const named=index===lines.length-1&&lastLabel!=='다음',arrow=node('span','','▼');arrow.setAttribute('aria-hidden','true');
-            next.textContent=named?lastLabel+' · Space / Enter ':'Space / Enter ';next.append(arrow);
+            next.textContent=(named?lastLabel:'확인')+' [Enter] ';next.append(arrow);
             next.setAttribute('aria-label',named?lastLabel:'다음 대사');onLine(index);
         };
         const step=()=>{if(index<lines.length-1){index++;draw();}else onDone();};

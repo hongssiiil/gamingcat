@@ -46,7 +46,8 @@
     #Road .road-reef-back { translate:8px 0; }
 }
 @media(pointer:coarse) {
-    #Road[data-stage="reef"]:is([data-reef-phase="choice"],[data-reef-phase="survey"]) .road-controls { display:flex; }
+    /* The current-riding rhythm still needs arrows on touch; sit above the sound button. */
+    #Road[data-stage="reef"]:is([data-reef-phase="choice"],[data-reef-phase="survey"]) .road-controls { display:flex; bottom:calc(76px + env(safe-area-inset-bottom)); }
     #Road[data-stage="reef"] #road-interact { display:none; }
 }
 @media(prefers-reduced-motion:reduce) { #Road .road-reef-target,#Road .road-reef-rhythm::before,#Road .road-reef-rhythm::after { animation:none!important; transition:none; } }

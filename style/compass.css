@@ -3,7 +3,7 @@
 #Road #road-flow-dialog[data-voyage] { width:min(820px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; color:#e9d7ac; }
 #Road #road-flow-dialog[data-voyage]::backdrop { background:transparent; }
 #Road #road-flow-dialog[data-voyage="compass"]::backdrop { background:#060e15e0; }
-/* Dialogue prompt matches the opening cutscene: plain "Space / Enter ▼". */
+/* Dialogue prompt matches the opening cutscene: plain "확인 [Enter] ▼". */
 #Road #road-flow-dialog .voyage-dialogue .opening-next { min-height:44px; margin-top:8px; padding:8px 0 0 14px; border:0; border-image:none; border-radius:0; box-shadow:none; background:transparent; color:#6c512c; font:14px var(--game-font-body); translate:none; }
 #Road #road-flow-dialog .voyage-dialogue .opening-next span { display:inline-block; margin-left:12px; font-size:14px; }
 #Road #road-flow-dialog .voyage-dialogue .opening-next:hover { color:#382515; background:transparent; }
@@ -62,7 +62,7 @@
 .compass-star-icon { display:block; width:99px; height:99px; margin:-25px 0 -22px; background:no-repeat 0 0 / 200% 100%; image-rendering:pixelated; animation:star-frames var(--twinkle,2.4s) steps(1) infinite; pointer-events:none; }
 @keyframes star-frames { 0% { background-position:0 0; } 50% { background-position:100% 0; } }
 .compass-star-name { position:relative; color:var(--hi); font:400 24px/1.3 var(--game-font-emphasis,var(--game-font-body)); letter-spacing:.08em; text-shadow:2px 2px 0 #000,-2px 0 0 #000,0 -2px 0 #000; }
-.compass-option { max-width:210px; color:#efe4c8; font-size:16px; line-height:1.5; word-break:keep-all; text-shadow:2px 2px 0 #000; }
+.compass-option { max-width:210px; color:#efe4c8; font-size:16px; line-height:1.5; word-break:keep-all; }
 .compass-star:hover .compass-star-name { translate:0 -2px; }
 .compass-star[aria-pressed="true"] .compass-star-icon { animation-duration:calc(var(--twinkle,2.4s) / 2); }
 .compass-star[aria-pressed="true"] .compass-star-name::before,.compass-star[aria-pressed="true"] .compass-star-name::after { content:'▶'; position:absolute; top:3px; left:-24px; font-size:16px; }

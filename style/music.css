@@ -18,4 +18,3 @@
 #music-volume::-moz-range-track{height:4px;background:#b69a68;border:2px solid #80663f;}
 #music-volume::-moz-range-thumb{width:12px;height:20px;background:#344b38;border:2px solid #eedaa6;border-radius:0;}
 #music-controls .music-mute{width:100%;}
-@media(pointer:coarse){body.game-started #music-controls{bottom:calc(150px + env(safe-area-inset-bottom));}}
