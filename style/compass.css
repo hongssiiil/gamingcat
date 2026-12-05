@@ -99,6 +99,25 @@
 .compass-paw { display:inline-block; position:relative; width:12px; height:8px; margin:5px 6px 0 2px; background:currentColor; }
 .compass-paw::before { content:''; position:absolute; width:3px; height:3px; left:-2px; top:-5px; background:currentColor; box-shadow:5px -2px currentColor,9px -2px currentColor,13px 0 currentColor; }
 
+/* Needle feel: each star brightens as the needle sweeps past and flares when the
+   needle settles on it.
+   Two identical keyframes per effect let the script restart them (data-flash 0/1). */
+.compass-star[data-flash^="pass"] .compass-star-icon { animation:star-frames var(--twinkle,2.4s) steps(1) infinite,star-pass-a .22s steps(3) both; }
+.compass-star[data-flash="pass1"] .compass-star-icon { animation-name:star-frames,star-pass-b; }
+.compass-star[data-flash^="lock"] .compass-star-icon { animation:star-frames calc(var(--twinkle,2.4s) / 2) steps(1) infinite,star-lock-a .5s steps(6) both; }
+.compass-star[data-flash="lock1"] .compass-star-icon { animation-name:star-frames,star-lock-b; }
+@keyframes star-pass-a { 0% { scale:1.14; filter:brightness(1.7); } 100% { scale:1; filter:none; } }
+@keyframes star-pass-b { 0% { scale:1.14; filter:brightness(1.7); } 100% { scale:1; filter:none; } }
+@keyframes star-lock-a { 0% { scale:1.4; filter:brightness(2.4); } 40% { scale:.92; filter:brightness(1.4); } 100% { scale:1; filter:none; } }
+@keyframes star-lock-b { 0% { scale:1.4; filter:brightness(2.4); } 40% { scale:.92; filter:brightness(1.4); } 100% { scale:1; filter:none; } }
+/* Beats the dialog's own fade-in rule for its children. */
+#Road #road-flow-dialog[data-voyage][open]>.compass-orbit[data-flash="shake0"] { animation:orbit-shake-a .24s steps(4) both; }
+#Road #road-flow-dialog[data-voyage][open]>.compass-orbit[data-flash="shake1"] { animation:orbit-shake-b .24s steps(4) both; }
+@keyframes orbit-shake-a { 0% { translate:0 3px; } 25% { translate:-2px -2px; } 50% { translate:2px 1px; } 75% { translate:-1px 0; } 100% { translate:0 0; } }
+@keyframes orbit-shake-b { 0% { translate:0 3px; } 25% { translate:-2px -2px; } 50% { translate:2px 1px; } 75% { translate:-1px 0; } 100% { translate:0 0; } }
+/* 멈추기 sinks while it is held down to brake. */
+#Road #road-flow-dialog .compass-actions .compass-confirm:active { translate:0 4px; }
+
 /* Only the three buttons under the compass. */
 .compass-actions { flex:none; display:flex; justify-content:center; flex-wrap:wrap; gap:18px; padding:0; }
 .compass-actions[hidden],.compass-banner[hidden] { display:none; }
@@ -182,7 +201,7 @@
 .voyage-supplies { position:absolute; top:35px; right:38px; color:#5c492e; font:12px var(--game-font-body); }
 
 @media(prefers-reduced-motion:reduce) {
- [data-voyage="dialogue"] .compass-needle,.compass-star-icon,.compass-tiny,#Road #road-flow-dialog[data-voyage][open]>*,#Road #road-modal[open],.voyage-compass.is-arriving,.compass-advice { animation:none!important; }
+ [data-voyage="dialogue"] .compass-needle,.compass-star-icon,.compass-tiny,#Road #road-flow-dialog[data-voyage][open]>*,#Road #road-modal[open],.voyage-compass.is-arriving,.compass-advice,.compass-orbit { animation:none!important; }
 }
 @media(max-width:600px) {
  #Road #road-flow-dialog[data-voyage="compass"][open] { gap:6px; padding:4px 4px 0; }

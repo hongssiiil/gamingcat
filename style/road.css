@@ -727,6 +727,14 @@ body:has(#Road.screen-active) .screen-navigation button:focus-visible { outline:
 #Road .road-puzzle-dock .road-stone:not(.is-lit) { background:#607174; color:#edf3dd; }
 #Road .road-puzzle-dock .climb .road-stone:not(.is-lit) { background:#6a7789; }
 #Road .road-puzzle-dock .road-stone small { left:2px; top:2px; font-size:clamp(6px,.8cqw,9px); }
+/* The start cell stands out in the puzzle's own palette: the pale stone tone the
+   cells take when lit, as a bright edge and a solid "시작" tag on the slate. */
+#Road .road-puzzle-dock .road-stone.is-start:not(.is-lit) { border-color:#e6eee5; box-shadow:2px 2px #24372c,inset 0 0 0 2px #3e5357; }
+#Road .road-puzzle-dock .road-stone small.road-stone-start {
+    left:0; top:0; z-index:1; padding:1px 4px; background:#e6eee5; color:#35483f;
+    font:700 clamp(9px,1.2cqw,13px)/1.2 var(--game-font-body); box-shadow:1px 1px 0 #24372c;
+}
+#Road .road-puzzle-dock .road-stone.is-lit small.road-stone-start { background:#35483f; color:#fffdf4; }
 #Road .road-puzzle-dock .road-stone-code { font-size:clamp(14px,2.1cqw,24px); }
 #Road .road-puzzle-dock .road-paw-cluster .road-pixel-icon { width:90%; height:90%; max-width:30px; max-height:30px; }
 #Road .road-puzzle-dock .road-actions { margin:0; flex:none; gap:4px; }

@@ -9,12 +9,12 @@ test('each puzzle advances its own hints; other commands do not advance them',()
     for(const kind of ['pond','climb']){
         state.stage=kind;
         const first=send('/hint').answer;
-        assert(first.startsWith(kind==='pond'?'물길에 규칙이 있어!':'앞선 퍼즐과 비슷해!'));
-        assert(send('/plan').answer.startsWith(kind==='pond'?'시작 칸부터':'십의 자리는'));
+        assert(first.startsWith(kind==='pond'?'발바닥 그림을':'암초 퍼즐이랑'));
+        assert(send('/plan').answer.startsWith('시작 칸부터'));
         const second=send('/hint').answer;
-        assert(second.startsWith(kind==='pond'?'방향과 숫자가 중요해!':'발판에 두 숫자는'));
+        assert(second.startsWith(kind==='pond'?'발바닥이 향하는':'두 숫자는'));
         const third=send('/hint').answer;
-        assert(third.startsWith(kind==='pond'?'순서대로 16개':'x축 y축'));
+        assert(third.startsWith(kind==='pond'?'발바닥 개수만큼':'앞 숫자는 좌우'));
         const fourth=send('/hint').answer;
         assert.equal(send('/hint').answer,fourth);
         const tokens=state.tokens;

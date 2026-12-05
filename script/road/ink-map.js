@@ -14,6 +14,10 @@ const INK='#29251f';
 const ROAD_INK='#36251c';
 const ROAD_INK_WIDTH=4;
 const SAILING_BLUE='#5C8196';
+// Warm pencil grey for the course still ahead, quieter than the blue wake.
+const COURSE_GREY='#8E8980';
+// How far ahead of the ship (screen px) the grey course fades in.
+const COURSE_FADE=56;
 const REEF_BANNER_SECONDS=1.2;
 const reducedMotion=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ns=()=>document.createElement('canvas');
@@ -241,13 +245,19 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         }
         ctx.globalAlpha=1;
     }
-    function dottedTrail(points,opacity=1,offset=0,width=1,color='#21170f'){
+    // fade: optional {from, length} along the trail (same units as offset): dots
+    // before `from` are hidden and the next `length` fade in, so a trail can dissolve softly.
+    function dottedTrail(points,opacity=1,offset=0,width=1,color='#21170f',fade=null){
         ctx.save();ctx.globalAlpha=opacity;ctx.fillStyle=color;
         let distance=offset;
         for(let i=1;i<points.length;i++){
             const [ax,ay]=points[i-1],[bx,by]=points[i],length=Math.hypot(bx-ax,by-ay);
             for(let d=Math.ceil(distance)-distance;d<length;d++){
                 if((distance+d)%10>=4)continue;
+                if(fade){
+                    const k=(distance+d-fade.from)/fade.length;if(k<=0)continue;
+                    ctx.globalAlpha=opacity*Math.min(1,k*k*(3-2*k));
+                }
                 const t=d/(length||1);
                 ctx.fillRect(Math.round(ax+(bx-ax)*t),Math.round(ay+(by-ay)*t),width,width);
             }
@@ -446,6 +456,23 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         ctx.lineTo(...clean.at(-1));ctx.stroke();ctx.restore();
     }
     function drawReef(state,motion){drawExploration(state,motion,true);}
+    // Where the ship really is on the chart: its point on the course plus the helm's sideways offset.
+    function voyageShipPoint(state,motion,route){
+        const p=reefMapPoint(state,state.mapDistance)||sampleExploration(route,state.mapDistance);
+        return {x:p.x,y:p.y+(motion.helm?.lateral??0)};
+    }
+    // Adds the ship's position to its wake (state.wake: [x, y, course distance]) once it
+    // has moved a few units. If the ship jumped ahead (a reef close-up sails it on), the
+    // gap is filled along the course so the wake never cuts straight across the chart.
+    function recordWake(state,motion,route){
+        const wake=state.wake??=[],at=voyageShipPoint(state,motion,route),d=state.mapDistance,last=wake.at(-1);
+        if(last&&Math.hypot(at.x-last[0],at.y-last[1])<5)return;
+        if(last&&Math.abs(d-last[2])>40){
+            const travelled=sailingMapRoute(state),steps=Math.ceil(Math.abs(d-last[2])/12);
+            for(let i=1;i<steps;i++){const s=sampleExploration(travelled,last[2]+(d-last[2])*i/steps);wake.push([s.x,s.y,last[2]+(d-last[2])*i/steps]);}
+        }
+        wake.push([at.x,at.y,d]);
+    }
     const WHIRL=['..bbbbb..','.b.....b.','b..ccc..b','b.c...c.b','b.c.w..cb','b.c..cc.b','.b.c....b','..b.ccbb.','...b.....'];
     const WHIRL_COLORS={b:'#3d6f8f',c:'#6ea3bf',w:'#d9ecf2'};
     // ---- Voyage scenes: survivors' islet, rescue port and short animations ----
@@ -702,12 +729,20 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         compass();
         ctx.globalAlpha=1;
         const reveal=state.compassVoyage?motion.courseReveal??0:Infinity;
+        // The course ahead is a pencilled grey dotted line; the blue wake drawn below
+        // is the way already sailed. The grey starts where the ship has reached, so
+        // the two meet end to end instead of lying on top of each other.
+        const sailed=state.compassVoyage?state.mapFurthest??0:0;
         for(const segment of explorationInk(route,state.completed)){
-            if(segment.from>=reveal)continue;
-            const cut=segment.to>reveal?(reveal-segment.from)/(segment.to-segment.from):1;
-            const a=project(segment.a),b=project({x:segment.a.x+(segment.b.x-segment.a.x)*cut,y:segment.a.y+(segment.b.y-segment.a.y)*cut});
+            if(segment.from>=reveal||segment.to<=sailed)continue;
+            const span=(segment.to-segment.from)||1,start=Math.max(0,(sailed-segment.from)/span),cut=Math.min(1,(reveal-segment.from)/span);
+            if(cut<=start)continue;
+            const at=t=>project({x:segment.a.x+(segment.b.x-segment.a.x)*t,y:segment.a.y+(segment.b.y-segment.a.y)*t});
+            const a=at(start),b=at(cut);
             if(Math.max(a[0],b[0])<24||Math.min(a[0],b[0])>W-24)continue;
-            dottedTrail([a,b],.34*(1-zoom),segment.from*scale,1,SAILING_BLUE);
+            // Just ahead of the ship the grey fades out, so it dissolves as the ship sails on
+            // instead of losing whole dots at a time.
+            dottedTrail([a,b],.8*(1-zoom),(segment.from+span*start)*scale,2,COURSE_GREY,{from:sailed*scale,length:COURSE_FADE});
         }
         if(reefMode&&state.reef.phase!=='zoom'){
             if(state.reef.phase==='choice'&&!state.compassVoyage)for(const marker of reefChoiceMarkers(state,geometry)){
@@ -719,8 +754,17 @@ export function createInkMap(canvas,{width=800,height=480}={}){
             else if(state.reef.trail?.length>1)sailingLine(state.reef.phase==='survey'?state.reef.trail:[...state.reef.trail,[state.reef.boat.x,state.reef.boat.y]],project);
         }
         // The same muted blue wake joins the overview and the enlarged map.
-        const travelled=sailingMapRoute(state),head=sampleExploration(travelled,state.mapFurthest);
-        sailingLine([...travelled.points.filter(p=>p.distance<state.mapFurthest).map(p=>[p.x,p.y]),[head.x,head.y]],project);
+        if(state.compassVoyage){
+            // On the voyage the wake is the ship's own track, steering included, and it
+            // ends right under the ship wherever it goes (backing up too).
+            if(!reefMode&&motion.helm)recordWake(state,motion,route);
+            const wake=(state.wake??[]).map(p=>[p[0],p[1]]);
+            if(!reefMode){const at=voyageShipPoint(state,motion,route);wake.push([at.x,at.y]);}
+            if(wake.length>1)sailingLine(wake,project);
+        }else{
+            const travelled=sailingMapRoute(state),head=sampleExploration(travelled,state.mapFurthest);
+            sailingLine([...travelled.points.filter(p=>p.distance<state.mapFurthest).map(p=>[p.x,p.y]),[head.x,head.y]],project);
+        }
         ctx.globalAlpha=1;
         if(state.compassVoyage&&!state.voyageResult&&!reefMode&&motion.helm)voyageHazardLayer(state,motion,route,project,reveal);
         const drawNode=(node,x,y)=>{

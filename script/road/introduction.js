@@ -26,13 +26,15 @@ function icon(kind){
 const node=(tag,cls,text)=>{const e=document.createElement(tag);e.className=cls||'';if(text)e.textContent=text;return e;};
 function cat(){const img=node('img','intro-cat');img.src='./images/character/cat/cat_side.png';img.alt='티니';return img;}
 let sound;
-function stampSound(){
+// settings: the effects volume and mute.
+function stampSound(settings={volume:.7,muted:false}){
+    if(settings.muted||settings.volume<=0)return;
     try{sound??=new (window.AudioContext||window.webkitAudioContext)();sound.resume().catch(()=>{});
         const tone=sound.createOscillator(),gain=sound.createGain(),t=sound.currentTime;tone.type='triangle';tone.frequency.setValueAtTime(180,t);tone.frequency.exponentialRampToValueAtTime(45,t+.12);
-        gain.gain.setValueAtTime(.16,t);gain.gain.exponentialRampToValueAtTime(.001,t+.14);tone.connect(gain);gain.connect(sound.destination);tone.start(t);tone.stop(t+.15);
+        gain.gain.setValueAtTime(.16*settings.volume/.7,t);gain.gain.exponentialRampToValueAtTime(.001,t+.14);tone.connect(gain);gain.connect(sound.destination);tone.start(t);tone.stop(t+.15);
     }catch{/* Sound is optional when browser audio is unavailable. */}
 }
-export function renderIntroduction(dialog,stage,{advance,criterion}){
+export function renderIntroduction(dialog,stage,{advance,criterion,effects=()=>undefined}){
     dialog.dataset.intro='contract';
     const paper=node('article','intro-paper');let busy=false;
     const heading=node('h2','intro-title','출항 일지');heading.id='road-flow-title';
@@ -44,7 +46,7 @@ export function renderIntroduction(dialog,stage,{advance,criterion}){
     const seal=node('div','intro-seal');seal.setAttribute('aria-hidden','true');seal.append(icon('paw'));
     const actions=node('div','intro-actions'),agree=node('button','intro-primary intro-wax','출항 일지에 동의하기');agree.type='button';
     agree.addEventListener('click',()=>{
-        if(busy)return;busy=true;agree.disabled=true;stampSound();paper.classList.add('is-sealing');
+        if(busy)return;busy=true;agree.disabled=true;stampSound(effects());paper.classList.add('is-sealing');
         setTimeout(()=>{if(paper.isConnected)advance('fork');},360);
     });
     actions.append(agree);paper.append(watermark,icon('compass'),heading,entries,seal,actions);dialog.append(paper);
