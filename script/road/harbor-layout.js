@@ -73,6 +73,9 @@ export function harborCanWalk(x,y,room='deck'){
         return ground.some(p=>pointInPolygon(px,py,p))&&!boxes.some(([a,b,w,h])=>px>=a&&px<=a+w&&py>=b&&py<=b+h);
     });
 }
+// What the player is standing on, for footsteps: the cabin and the ship's hull
+// (the deck room's third ground area, from x 1190) are ship; the rest is the pier.
+export const harborSurface=(x,room='deck')=>room==='cabin'||x>=1190?'ship':'dock';
 export function harborTargets(room){return [...HARBOR_CONTAINERS,CHEST,CABIN_ENTRY,CABIN_EXIT,...CABIN_EASTER_EGGS].filter(t=>t.room===room);}
 export function nearbyHarborTarget(player,room='deck'){
     let result=null,distance=Infinity;

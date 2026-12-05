@@ -1,4 +1,5 @@
 import { typeText } from '../script/road/typewriter.js';
+import { drawSeatedPair } from './pier-pair.js';
 // The opening uses the approved harbor artwork, without the preview page UI.
 export function playHarborOpening() {
 return new Promise(resolve => {
@@ -103,28 +104,11 @@ function onKey(event){
 }
 function sprite(name,crop,x,y,w,h,alpha=1){ctx.save();ctx.globalAlpha=alpha;ctx.drawImage(images[name],...crop,x,y,w,h);ctx.restore()}
 function glow(x,y,rx,ry,alpha){ctx.save();ctx.translate(x,y);ctx.scale(1,ry/rx);const g=ctx.createRadialGradient(0,0,1,0,0,rx);g.addColorStop(0,'rgba(255,185,74,'+alpha+')');g.addColorStop(1,'rgba(255,185,74,0)');ctx.fillStyle=g;ctx.fillRect(-rx,-rx,rx*2,rx*2);ctx.restore()}
-const cape=[[963,490],[951,534],[941,589],[885,595],[885,545],[925,520]];
-const replacedCat=[[1043,430],[1064,445],[1084,430],[1108,461],[1110,488],[1136,488],[1146,508],[1133,526],[1130,544],[1104,561],[1055,563],[1031,549],[1027,518],[1034,484],[1034,452]];
-function path(points){ctx.moveTo(...points[0]);for(let i=1;i<points.length;i++)ctx.lineTo(...points[i]);ctx.closePath()}
-function drawCat(){
- ctx.save();ctx.translate(1012,480);ctx.scale(.0875,.0875);
- // Draw the original cat once as part of the still background.
- ctx.drawImage(images['10-cat-original'],0,0);ctx.restore();
-}
 function drawPair(){
  // Bring the seated pair above the lower dialogue panel. The tighter crop
  // lets the player and Tiny remain visible together while keeping the pier.
  ctx.save();ctx.translate(0,220);ctx.scale(1200/1672,700/941);
- ctx.drawImage(images['04-wooden-pier'],0,0,1672,941);
- // Preserve the user's selected seated pose; remove only the illustrated cat and moving cloth.
- ctx.save();ctx.beginPath();ctx.rect(0,0,1672,941);path(cape);path(replacedCat);ctx.clip('evenodd');
- ctx.drawImage(images['15-pier-approved'],0,0,1672,941);ctx.restore();
- // Limit the generated recolor to the two clothing bands, keeping the rest exact.
- ctx.drawImage(images['16-pier-gray-trim'],951,552,28,18,951,552,28,18);
- ctx.drawImage(images['16-pier-gray-trim'],980,528,38,26,980,528,38,26);
- ctx.save();
- ctx.beginPath();path(cape);ctx.clip();ctx.drawImage(images['15-pier-approved'],0,0,1672,941);ctx.restore();
- drawCat();
+ drawSeatedPair(ctx,images);
  ctx.restore();
 }
 function draw(){
@@ -155,6 +139,11 @@ function finish(){
 }
 skip.addEventListener('click',finish);
 next.addEventListener('click',advance);
+// A click anywhere on the scene also moves to the next line; the skip button keeps its own action.
+dialog.addEventListener('click',event=>{
+ if(event.target.closest('.opening-skip, .opening-next'))return;
+ advance();
+});
 dialog.addEventListener('keydown',onKey,true);
 dialog.addEventListener('keyup',onKey,true);
 dialog.addEventListener('cancel',event=>{event.preventDefault();finish();});

@@ -1,3 +1,4 @@
+import { playWrong } from './feedback-sound.js';
 // Seven notes per round. Each new round draws its own random directions; this
 // fixed phrase is only the fallback for saves made before notes were random.
 export const SURVEY_NOTES=['up','right','down','left','up','up','right'];
@@ -78,7 +79,7 @@ export function restoreSurveyRhythm(value){
 
 // ---- Sound: a short count-in, a soft beat under the notes, a melody that
 // each hit plays one note of, and small cues for a miss and a clear. All of it
-// is synthesised, respects the music mute/volume, and never blocks the game.
+// is synthesised, respects the effects volume and mute, and never blocks the game.
 let beatAudio;
 function audio(settings){
     if(settings.muted||settings.volume<=0)return null;
@@ -87,30 +88,33 @@ function audio(settings){
     if(beatAudio.state==='suspended')beatAudio.resume().catch(()=>{});
     return beatAudio;
 }
+// Scales every level here: 해류 타기 sits a little above the harbor's recorded
+// sounds (about 0.2 RMS for a hit at full effects volume, the harbor's about 0.13).
+const LOUDNESS=3.3;
 function tone(ctx,settings,{freq,to=freq,type='sine',start=0,length=.12,level=.12}){
     const oscillator=ctx.createOscillator(),gain=ctx.createGain(),now=ctx.currentTime+start;
     oscillator.type=type;oscillator.frequency.setValueAtTime(freq,now);
     if(to!==freq)oscillator.frequency.exponentialRampToValueAtTime(to,now+length*.6);
-    gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(level*settings.volume,now+.008);gain.gain.exponentialRampToValueAtTime(.001,now+length-.01);
+    gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(level*LOUDNESS*settings.volume,now+.008);gain.gain.exponentialRampToValueAtTime(.001,now+length-.01);
     oscillator.connect(gain);gain.connect(ctx.destination);oscillator.start(now);oscillator.stop(now+length);
     oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
 }
-// C major phrase: hitting all seven notes plays a little rising tune.
-const MELODY=[523.25,587.33,659.25,783.99,880,1046.5,1174.66];
+// C major phrase: hitting all seven notes plays a little rising tune. It sits an
+// octave low and holds its pitch (no bend at the end), so the top notes never squeak.
+const MELODY=[261.63,293.66,329.63,392,440,523.25,587.33];
 export function playSurveyBeep(settings={volume:.5,muted:false},step=0){
     try{
         const ctx=audio(settings);if(!ctx)return;
         const freq=MELODY[Math.max(0,Math.min(MELODY.length-1,step))];
-        tone(ctx,settings,{freq,to:freq*1.01,type:'triangle',length:.12,level:.16});
+        tone(ctx,settings,{freq,type:'triangle',length:.12,level:.18});
     }catch{/* Audio support must never block a successful note. */}
 }
-export function playSurveyMiss(settings={volume:.5,muted:false}){
-    try{const ctx=audio(settings);if(ctx)tone(ctx,settings,{freq:220,to:110,type:'square',length:.22,level:.06});}catch{}
-}
+// A miss sounds the same "wrong" buzz as a wrong puzzle cell.
+export function playSurveyMiss(settings={volume:.5,muted:false}){playWrong(settings);}
 export function playSurveyClear(settings={volume:.5,muted:false}){
     try{
         const ctx=audio(settings);if(!ctx)return;
-        [523.25,659.25,783.99,1046.5].forEach((freq,i)=>tone(ctx,settings,{freq,type:'triangle',start:.05+i*.07,length:.18,level:.13}));
+        [261.63,329.63,392,523.25].forEach((freq,i)=>tone(ctx,settings,{freq,type:'triangle',start:.05+i*.08,length:.3,level:.12}));
     }catch{}
 }
 // Call every frame while 해류 타기 is on screen. It plays the count-in and the
@@ -135,9 +139,10 @@ export function syncSurveyBeat(rhythm,settings={volume:.5,muted:false}){
         if(rhythm.elapsed-(RHYTHM_LEAD_IN+half/2*RHYTHM_INTERVAL)>.1)continue;
         try{
             const ctx=audio(settings);if(!ctx)continue;
-            if(half<0){if(half%2===0){tone(ctx,settings,{freq:half===-2?1568:1175,type:'square',length:.05,level:.05});cue??='count';}}
-            else if(half%2===0){tone(ctx,settings,{freq:140,to:55,length:.16,level:.22});cue??='beat';}
-            else{tone(ctx,settings,{freq:5200,type:'square',length:.03,level:.015});cue??='offbeat';}
+            // Kept sparse so the melody notes stand out: three soft, low count-in beeps (the
+            // last one a little higher), then one quiet low pulse per beat and nothing between beats.
+            if(half<0){if(half%2===0){tone(ctx,settings,{freq:half===-2?523.25:392,type:'sine',length:.1,level:.1});cue??='count';}}
+            else if(half%2===0){tone(ctx,settings,{freq:110,to:70,length:.12,level:.1});cue??='beat';}
         }catch{}
     }
     return cue;

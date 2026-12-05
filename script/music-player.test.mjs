@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createMusicPlayer,MUSIC_TRACKS,musicEnvelope,roadMusicTrack} from './music-player.js';
+import {createMusicPlayer,MUSIC_TRACKS,musicEnvelope,roadMusicTrack,START_VOLUME} from './music-player.js';
 function setup(saved){
     const audios=new Map(),data=new Map(saved?[['gamingCatMusic',JSON.stringify(saved)]]:[]);
     let scheduled=0;
-    const storage={getItem:key=>data.get(key),setItem:(key,value)=>data.set(key,value)};
+    const storage={getItem:key=>data.get(key),setItem:(key,value)=>data.set(key,value),removeItem:key=>data.delete(key)};
     const player=createMusicPlayer({storage,schedule(){scheduled++;return 1;},cancel(){scheduled--;},createAudio(src){
         const audio={currentTime:0,duration:100,paused:true,volume:1,muted:false,plays:0,
             addEventListener(){},play(){this.paused=false;this.plays++;return Promise.resolve();},pause(){this.paused=true;}};
@@ -31,18 +31,31 @@ test('wolf to constellation switches tracks and restarting rewinds the journey',
     h.player.stop('wolf');assert.equal(h.player.current,'ending');
     h.player.reset();h.player.play('intro');assert.equal(h.audio('map').currentTime,0);assert(h.audio('ending').paused);
 });
-test('volume and mute persist and apply to every background track',()=>{
+test('volume and mute apply to every background track',()=>{
     const h=setup();h.player.setVolume(.24);h.player.setMuted(true);
     for(const name of Object.keys(MUSIC_TRACKS)){
         h.player.play(name);const audio=h.audio(name);audio.currentTime=10;h.player.tick();
         assert.equal(audio.volume,.24);assert.equal(audio.muted,true);assert.equal(audio.loop,true);
     }
-    assert.deepEqual(JSON.parse(h.storage.getItem('gamingCatMusic')),{volume:.24,muted:true});
-    const restored=setup({volume:.24,muted:true});assert.deepEqual(restored.player.settings,{volume:.24,muted:true});
     h.player.setMuted(false);h.player.setVolume(0);assert.equal(h.audio('ending').volume,0);assert.equal(h.audio('ending').muted,false);
 });
+test('every page load starts at 30% music and 40% effects, unmuted, whatever was saved before',()=>{
+    assert.deepEqual(START_VOLUME,{music:.3,effects:.4});
+    const h=setup({volume:.9,effects:.1,muted:true});
+    assert.deepEqual(h.player.settings,{volume:.3,muted:false});assert.deepEqual(h.player.effectSettings,{volume:.4,muted:false});
+    // The old saved settings are cleared, and changes are not written back.
+    assert.equal(h.storage.getItem('gamingCatMusic'),undefined);
+    h.player.setVolume(.8);h.player.setMuted(true);assert.equal(h.storage.getItem('gamingCatMusic'),undefined);
+});
+test('effects have their own volume; mute silences both; music volume does not move it',()=>{
+    const h=setup();
+    h.player.setEffectsVolume(.25);h.player.setVolume(.9);
+    assert.deepEqual(h.player.effectSettings,{volume:.25,muted:false});assert.equal(h.player.settings.volume,.9);
+    h.player.setMuted(true);assert.equal(h.player.effectSettings.muted,true);
+    h.player.setEffectsVolume(2);assert.equal(h.player.effectSettings.volume,1);
+});
 test('native looping fades out over the last two seconds and fades in at the start',()=>{
-    const h=setup();h.player.play('map');const audio=h.audio('map');
+    const h=setup();h.player.setVolume(.5);h.player.play('map');const audio=h.audio('map');
     for(const [time,expected] of [[50,.5],[98,.5],[99,.25],[100,0],[0,0],[.75,.25],[1.5,.5]]){
         audio.currentTime=time;h.player.tick();assert.equal(audio.volume,expected);
     }

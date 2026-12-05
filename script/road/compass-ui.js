@@ -1,9 +1,15 @@
 import { typeText } from './typewriter.js';
 import { starSprite, STAR_THEMES } from './pixel-stars.js';
+import { playCompassSound } from './compass-sound.js';
 export { STAR_THEMES };
 const node=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls;if(text)n.textContent=text;return n;};
 // Free spin speed of the needle (degrees per second) while no star is picked.
 export const COMPASS_SPIN=170;
+// Holding 멈추기 brakes the needle: friction per second, stronger as it passes a
+// star, and the needle snaps to the nearest star once it is this slow.
+const BRAKE=1.6,STAR_DRAG=2.2,SNAP_SPEED=28;
+// The needle swings onto its star on a spring, overshooting a little before it settles.
+const SPRING=140,DAMPING=8;
 // Stars fan out above the compass so the dialogue card below stays clear.
 export const STAR_ANGLES=[-60,0,60];
 export function compassArt(){
@@ -18,15 +24,29 @@ function tinyCard(){
     const speak=who=>{frame.dataset.speaker=who;portrait.alt=who;portrait.src='./images/character/'+(who==='플레이어'?'player/player_status_icon.png':'cat/cat_front.png');};
     return {card,copy,speak};
 }
-export function createVoyageUI(dialog){
+export function createVoyageUI(dialog,{soundSettings=()=>null}={}){
+    const sound=(kind,index)=>playCompassSound(kind,soundSettings(),index);
+    // Phones only vibrate after a real tap; skip it otherwise so the browser logs no warning.
+    const buzz=ms=>{try{if(globalThis.navigator?.userActivation?.hasBeenActive)navigator.vibrate?.(ms);}catch{}};
     let cancel=()=>{},advance=()=>{},running=false;
     dialog.addEventListener('cancel',event=>{if(running)event.preventDefault();});
     dialog.addEventListener('keydown',event=>{
         if(!running||![' ','Enter'].includes(event.key)||event.target.closest('.compass-star'))return;
         event.preventDefault();event.stopPropagation();if(!event.repeat&&!event.isComposing)advance();
     });
-    function reset(mode){cancel();running=true;dialog.replaceChildren();dialog.dataset.voyage=mode;delete dialog.dataset.intro;}
-    function finish(){running=false;cancel();cancel=()=>{};advance=()=>{};dialog.close();delete dialog.dataset.voyage;}
+    // While a dialogue card is up, a click anywhere on the screen moves to the next
+    // line, like the opening. Buttons, other dialogs and the chat keep their own clicks.
+    // On the voyage chart the card is non-modal, so this listens on the whole document.
+    let talkStep=null,talkSince=0;
+    document.addEventListener?.('click',event=>{
+        if(!talkStep||!dialog.open||event.timeStamp<talkSince)return;
+        const target=event.target;
+        if(!(target instanceof Element)||target.closest('button,a,input,select,textarea,label,#music-controls,#road-chat-panel'))return;
+        const owner=target.closest('dialog');if(owner&&owner!==dialog)return;
+        talkStep();
+    });
+    function reset(mode){cancel();running=true;talkStep=null;dialog.replaceChildren();dialog.dataset.voyage=mode;delete dialog.dataset.intro;}
+    function finish(){running=false;talkStep=null;cancel();cancel=()=>{};advance=()=>{};dialog.close();delete dialog.dataset.voyage;}
     function show(){if(!dialog.open)dialog.showModal();}
     // A Tiny/player dialogue card with the cutscene's "확인 [Enter] ▼" prompt.
     function talkCard(lines,onDone,lastLabel='다음',onLine=()=>{}){
@@ -39,7 +59,9 @@ export function createVoyageUI(dialog){
             next.textContent=(named?lastLabel:'확인')+' [Enter] ';next.append(arrow);
             next.setAttribute('aria-label',named?lastLabel:'다음 대사');onLine(index);
         };
-        const step=()=>{if(index<lines.length-1){index++;draw();}else onDone();};
+        const step=()=>{if(index<lines.length-1){index++;draw();}else{talkStep=null;onDone();}};
+        // Clicks that were already in flight when the card opened do not skip its first line.
+        talkStep=step;talkSince=performance.now();
         next.onclick=()=>advance();draw();
         return {card,speaker,next,step};
     }
@@ -64,8 +86,9 @@ export function createVoyageUI(dialog){
         const actions=node('div','compass-actions');
         const stop=node('button','compass-confirm','멈추기'),retry=node('button','compass-retry','다시 고르기');stop.type=retry.type='button';retry.hidden=true;
         const confirm=node('button','compass-confirm','이 항로로');confirm.type='button';confirm.hidden=true;
-        let selected=null,angle=0,raf,previous=0,locked=false,wasNear=false,hopUntil=0;const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const targets=STAR_ANGLES,rec=Number.isInteger(question.recommended)?question.recommended:null;
+        let selected=null,angle=0,speed=COMPASS_SPIN,velocity=0,braking=false,settled=true,notch=0,flashes=0,lastPassSound=0;
+        let raf,previous=0,locked=false,wasNear=false,hopUntil=0;const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const targets=STAR_ANGLES,rec=Number.isInteger(question.recommended)?question.recommended:null,passing=targets.map(()=>false);
         const stars=question.stars.map((star,i)=>{
             const theme=STAR_THEMES[star]||'hearth',b=node('button','compass-star');b.type='button';b.setAttribute('aria-pressed','false');b.dataset.theme=theme;
             if(rec===i){
@@ -74,22 +97,61 @@ export function createVoyageUI(dialog){
                 const label=node('span','compass-sr','티니 추천');b.append(tiny,label);b.dataset.tiny='idle';
             }
             b.append(starIcon(theme),node('strong','compass-star-name',star),node('span','compass-option',question.options[i]));
-            b.onclick=()=>{if(locked)return;selected=i;stars.forEach((s,n)=>s.setAttribute('aria-pressed',String(n===i)));confirm.hidden=false;retry.hidden=false;stop.hidden=true;if(reduced)needle.style.transform=`rotate(${targets[i]}deg)`;};
+            b.onclick=()=>{
+                if(locked)return;
+                if(selected===null)velocity=speed;
+                braking=false;selected=i;settled=false;
+                stars.forEach((s,n)=>s.setAttribute('aria-pressed',String(n===i)));confirm.hidden=false;retry.hidden=false;stop.hidden=true;
+                if(reduced){needle.style.transform=`rotate(${targets[i]}deg)`;settle(i);}
+            };
             b.onkeydown=e=>{if(['ArrowRight','ArrowLeft','ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();stars[(i+(['ArrowRight','ArrowDown'].includes(e.key)?1:2))%3].focus();}};
             orbit.append(b);return b;
         });
-        const near=(a,t)=>Math.abs(((t-a)%360+540)%360-180);
+        const turn=(a,t)=>((t-a)%360+540)%360-180,near=(a,t)=>Math.abs(turn(a,t));
+        // Restart a one-shot CSS flash by flipping between two identical animations.
+        const flash=(element,kind)=>{element.dataset.flash=kind+(++flashes%2);};
+        function nearest(){const distances=targets.map(t=>near(angle,t));return distances.indexOf(Math.min(...distances));}
+        function stopHere(){if(locked||selected!==null)return;stars[nearest()].click();confirm.focus();}
+        // The needle has come to rest on star i: the star flares, the compass jolts, a chord plays.
+        function settle(i){
+            settled=true;flash(stars[i],'lock');flash(orbit,'shake');
+            sound('lock',i);buzz(18);
+        }
         const tick=time=>{
             const dt=Math.min(.05,(time-(previous||time))/1000);previous=time;
-            if(selected===null)angle+=dt*COMPASS_SPIN;else angle+=(((targets[selected]-angle)%360+540)%360-180)*Math.min(1,dt*8);
+            if(selected===null){
+                if(braking){
+                    speed*=Math.exp(-dt*(BRAKE+(Math.min(...targets.map(t=>near(angle,t)))<14?STAR_DRAG:0)));
+                    const step=Math.floor(angle/30);if(step!==notch){notch=step;sound('notch');buzz(4);}
+                    if(speed<SNAP_SPEED)stopHere();
+                }else speed+=(COMPASS_SPIN-speed)*Math.min(1,dt*2.5);
+                if(selected===null)angle+=speed*dt;
+            }else{
+                velocity+=(turn(angle,targets[selected])*SPRING-velocity*DAMPING)*dt;angle+=velocity*dt;
+                if(!settled&&near(angle,targets[selected])<.6&&Math.abs(velocity)<6)settle(selected);
+            }
             needle.style.transform=`rotate(${angle}deg)`;
+            // Each star brightens as the needle sweeps past it; it chimes while braking or settling.
+            targets.forEach((t,i)=>{
+                const on=near(angle,t)<7;
+                if(on&&!passing[i]){flash(stars[i],'pass');if((braking||selected!==null)&&time-lastPassSound>90){lastPassSound=time;sound('pass',i);}}
+                passing[i]=on;
+            });
             // Tiny hops once as the needle reaches her star, and finishes the hop.
             if(rec!==null){const on=near(angle,targets[rec])<20;if(on&&!wasNear&&time>=hopUntil)hopUntil=time+320;wasNear=on;stars[rec].dataset.tiny=time<hopUntil?'hop':'idle';}
             raf=requestAnimationFrame(tick);
         };
         if(!reduced)raf=requestAnimationFrame(tick);cancel=()=>cancelAnimationFrame(raf);
-        stop.onclick=()=>{if(locked)return;const distances=targets.map(t=>near(angle,t));stars[distances.indexOf(Math.min(...distances))].click();confirm.focus();};
-        retry.onclick=()=>{selected=null;stars.forEach(s=>s.setAttribute('aria-pressed','false'));confirm.hidden=true;retry.hidden=true;stop.hidden=false;stop.focus();};
+        // Press and hold 멈추기 to slow the needle yourself; letting go stops it on the nearest star.
+        // A plain click or Enter/Space still stops it at once.
+        stop.addEventListener('pointerdown',event=>{
+            if(locked||selected!==null||reduced||event.button!==0)return;
+            braking=true;notch=Math.floor(angle/30);try{stop.setPointerCapture?.(event.pointerId);}catch{/* Release still ends the hold. */}
+        });
+        const release=()=>{if(!braking)return;braking=false;stopHere();};
+        for(const type of ['pointerup','pointercancel','lostpointercapture'])stop.addEventListener(type,release);
+        stop.onclick=stopHere;
+        retry.onclick=()=>{selected=null;speed=0;braking=false;stars.forEach(s=>s.setAttribute('aria-pressed','false'));confirm.hidden=true;retry.hidden=true;stop.hidden=false;stop.focus();};
         confirm.onclick=()=>{if(selected===null)return;const value=selected;finish();onSelect(value);};
         const choiceAdvance=()=>{if(selected===null)stop.click();else if(document.activeElement===retry)retry.click();else confirm.click();};
         actions.append(stop,confirm,retry);

@@ -5,6 +5,8 @@ export const MUSIC_TRACKS=Object.freeze({
     wolf:'./sounds/Forest%20Final%20Boss.mp3',
     ending:'./sounds/ending-constellation.mp3',
 });
+// Where the volume sliders start on every page load.
+export const START_VOLUME=Object.freeze({music:.3,effects:.4});
 export const roadMusicTrack=stage=>['map','reef','pond','climb','battleReady'].includes(stage)?'map':'intro';
 export function musicEnvelope(time,duration){
     const fadeIn=Math.min(1,Math.max(0,time)/1.5);
@@ -12,9 +14,13 @@ export function musicEnvelope(time,duration){
     return Math.min(fadeIn,fadeOut);
 }
 export function createMusicPlayer({createAudio,storage,schedule=fn=>setInterval(fn,50),cancel=id=>clearInterval(id)}){
-    const tracks=new Map(),pending=new Set();let current=null,timer=null,volume=.5,muted=false;
-    try{const saved=JSON.parse(storage?.getItem('gamingCatMusic'));if(Number.isFinite(saved?.volume))volume=Math.max(0,Math.min(1,saved.volume));muted=saved?.muted===true;}catch{}
-    function save(){try{storage?.setItem('gamingCatMusic',JSON.stringify({volume,muted}));}catch{}}
+    // volume: background music. effects: sound effects (steps, chests, compass, battle hits…).
+    // muted silences both. Every page load (first visit or refresh) starts from the same
+    // levels, unmuted; changes last until the page is left or reloaded, so nothing is saved.
+    const tracks=new Map(),pending=new Set();let current=null,timer=null,volume=START_VOLUME.music,effects=START_VOLUME.effects,muted=false;
+    const level=value=>Math.max(0,Math.min(1,value));
+    // An older version kept the settings in storage; clear them so they are not mistaken for current.
+    try{storage?.removeItem?.('gamingCatMusic');}catch{}
     function tick(){
         const audio=tracks.get(current);if(!audio)return;
         audio.muted=muted;audio.volume=volume*musicEnvelope(audio.currentTime,audio.duration);
@@ -45,8 +51,10 @@ export function createMusicPlayer({createAudio,storage,schedule=fn=>setInterval(
     }
     return {play,stop,resume,tick,
         reset(){stop();for(const audio of tracks.values())audio.currentTime=0;},
-        setVolume(value){if(!Number.isFinite(value))return;volume=Math.max(0,Math.min(1,value));save();tick();},
-        setMuted(value){muted=Boolean(value);save();tick();},
-        get settings(){return {volume,muted};},get current(){return current;},
+        setVolume(value){if(!Number.isFinite(value))return;volume=level(value);tick();},
+        setEffectsVolume(value){if(!Number.isFinite(value))return;effects=level(value);},
+        setMuted(value){muted=Boolean(value);tick();},
+        // settings: the music channel. effectSettings: what every sound effect plays at.
+        get settings(){return {volume,muted};},get effectSettings(){return {volume:effects,muted};},get current(){return current;},
     };
 }
