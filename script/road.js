@@ -47,7 +47,7 @@ function portDistance(){
     for(const q of explorationRoute(state.completedPaths).points){const d=Math.hypot(q.x-p.x,q.y-p.y);if(!best||d<best.d)best={d,distance:q.distance};}
     return best.distance;
 }
-let stormTalkWait=0;
+let stormTalkWait=0, pendingIslandDialogue=null;
 function voyageTriggers(dt){
     if(voyageFx||!state.completed.includes('tutorial'))return;
     const rescue=rescueChoice();if(rescue===undefined)return;
@@ -85,7 +85,7 @@ function movePirate(dt){
 }
 function syncHelm(){if(helmPanel?.element.isConnected)helmPanel.sync(helm,state.choices.length>0);}
 function shiftGear(gear){if(!state.choices.length)return;setGear(helm,gear);syncHelm();sailTutorial.notify('gear');}
-function talk(lines,done,label='다음',art=false){keys.clear();closeHelp(false);voyageUI.dialogue(lines,()=>{save();done();},label,art);}
+function talk(lines,done,label='다음',art=false){keys.clear();closeHelp(false);voyageUI.dialogue(lines,()=>{save();done();},label,art);if(state.voyageResult){flowDialog.close();flowDialog.show();}}
 function compassChoice(id,done,options){
     const q=COMPASS_CHOICES.find(q=>q.id===id);
     voyageUI.choose(q,index=>{if(!recordCompassChoice(state,id,index))return;save();talk([['티니',q.replies[index]]],()=>done(index));},options);
@@ -116,7 +116,13 @@ export function returnFromVoyageBattle(result){
     if(!finishVoyageBattle(state,result))return false;
     enterRoad();
     const recall={개척:'떠날 때는 네가 어디까지 해낼 수 있는지 알고 싶다고 했지.',정착:'떠날 때는 오래 머물고 싶은 네 자리를 찾고 싶다고 했지.',자유:'떠날 때는 앞으로 갈 길을 스스로 정하고 싶다고 했지.'};
-    talk(VOYAGE_DIALOGUE[result],()=>talk([...VOYAGE_DIALOGUE.reflection,['티니',recall[state.firstStar]],['티니','지금도 같은 마음이야?']],()=>compassChoice('reflection',()=>talk(VOYAGE_DIALOGUE.farewell,()=>{state.sailingToIsland=true;save();render();},'별섬으로 항해'))));
+    state.islandSighted=false;
+    const reflect=()=>talk([...VOYAGE_DIALOGUE.reflection,['티니',recall[state.firstStar]],['티니','지금도 같은 마음이야?']],()=>compassChoice('reflection',()=>talk(VOYAGE_DIALOGUE.farewell,()=>{
+        state.sailingToIsland=true;helm.thrust=0;helm.lateral=0;keys.clear();stick={x:0,y:0};save();render();
+    },'별섬으로 항해')));
+    talk(VOYAGE_DIALOGUE[result],()=>{
+        if(state.islandSighted)reflect();else pendingIslandDialogue=reflect;
+    });
     return true;
 }
 const forestPopupStages = new Set(['routeMissing', 'contract', 'stopped', 'topic']);
@@ -300,7 +306,7 @@ function renderHarbor(){
         hotspot.style.left=target.x+'px';hotspot.style.top=target.y+'px';
         if(target.interactionBox){const [x,y,w,h]=target.interactionBox;Object.assign(hotspot.style,{left:(x+w/2)+'px',top:(y+h/2)+'px',width:w+'px',height:h+'px'});}
         hotspot.dataset.target=target.id;hotspot.setAttribute('aria-label',target.site+' 조사');
-        if(isHarborContainer(target)||target.id==='chest')hotspot.classList.add('is-searchable');
+        if(isHarborContainer(target)||target.id==='chest'||target.easterEgg)hotspot.classList.add('is-searchable');
         if(knownEmpty){
             hotspot.classList.add('is-empty');
             hotspot.setAttribute('aria-label',target.site+' · 비었음');
@@ -426,6 +432,17 @@ function showNotebook() { if(state.notesInferred&&state.notes.length===4){showIn
 function interactForest(target) {
     if (!active()||modal.open||chatOpen)return;
     if (!canUseHarborTarget(state,target)) { harborToast('더 가까이 가자.','bottom'); return; }
+    if(target.easterEgg){
+        harborRoute=[];
+        if(!state.events.some(e=>e.type==='cabin-easter-egg'&&e.id===target.id)){
+            state.events.push({type:'cabin-easter-egg',id:target.id});save();render();
+        }
+        const noteBody=openModal('쪽지');modal.dataset.layout='note';
+        const note=target.easterEgg;
+        if(note.icon){const icon=pixelIcon(note.icon,note.name);icon.classList.add('road-note-record-icon');noteBody.append(icon);}
+        const copy=paragraph(note.text);copy.style.whiteSpace='pre-line';noteBody.append(copy);
+        return;
+    }
     if(isHarborContainer(target)){
         harborRoute=[];
         const note=harborNotes(state).find(item=>item.crateId===target.id);
@@ -569,7 +586,6 @@ function renderMap(summary=false){
             onStick:(x,y)=>{stick=state.choices.length&&!voyageFx?.blocking?{x,y}:{x:0,y:0};},
         });
         sheet.append(helmPanel.element);
-        if(state.choices.some(c=>c.compass==='rescue'))sheet.append(el('span','voyage-supplies','수리 자재 '+state.supplies+(state.voyageVisits.includes('구조 항구')?' · 구조 항구 경유':'')));
     }
     viewport.append(sheet);view.append(viewport);
     const resize=()=>{
@@ -659,6 +675,11 @@ function renderReefPanel(){
     sheet.querySelector('.road-reef-panel')?.remove();
     sheet.append(reefPanel(state,{
         back:()=>{returnToReef(state);save();renderReefPanel();drawMap();},
+        note:direction=>{
+            if(!active()||modal.open||flowDialog.open||chatOpen||state.stage!=='reef'||state.reef.phase!=='survey')return;
+            if(playReefNote(state,direction)==='hit')playSurveyBeep(music.settings,state.reef.rhythm.hits-1);
+            save();drawMap();
+        },
     }));
 }
 function commitReefChoice(choice){
@@ -954,7 +975,7 @@ const keyMap={w:'up',a:'left',s:'down',d:'right',arrowup:'up',arrowleft:'left',a
 window.addEventListener('keydown',e=>{
     if(!active())return;
     if(chatOpen){if(e.key==='Escape'&&!e.isComposing){e.preventDefault();closeHelp();}return;}
-    if(modal.open||flowDialog.open||e.target.matches('input,textarea,select'))return;
+    if(modal.open||(flowDialog.open&&!state.sailingToIsland)||e.target.matches('input,textarea,select'))return;
     if(e.code==='Space'&&!e.repeat&&!e.target.closest('button,[contenteditable="true"]')){
         e.preventDefault();showHelp();return;
     }
@@ -994,7 +1015,7 @@ function clearInput(){keys.clear();harborRoute=[];save();}
 window.addEventListener('blur',clearInput);window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',clearInput);window.addEventListener('resize',()=>{if(hasForestScene())positionForest();});
 function frame(time){
     const dt=Math.min((time-(lastTime||time))/1000,0.05);lastTime=time;
-    if(active()&&!modal.open&&!flowDialog.open&&!chatOpen&&(!harborTutorial.active||harborTutorial.allowsMovement)){
+    if(active()&&!modal.open&&(!flowDialog.open||state.voyageResult)&&!chatOpen&&(!harborTutorial.active||harborTutorial.allowsMovement)){
         animationTime+=dt;saveElapsed+=dt;const dx=Number(keys.has('right'))-Number(keys.has('left')),dy=Number(keys.has('down'))-Number(keys.has('up'));
         if(state.stage==='forest'){
             const before={...state.player},speed=state.harborRoom==='cabin'?250:210;
@@ -1058,11 +1079,26 @@ function frame(time){
         else if(state.stage==='map'){
             if(state.compassVoyage){
                 if(voyageFx){voyageFx.t+=dt;if(voyageFx.t>=voyageFx.duration){const done=voyageFx;voyageFx=null;done.onDone?.();}}
-                const blocked=Boolean(voyageFx?.blocking)||!state.choices.length;
-                const jx=blocked?0:dx||stick.x,jy=blocked?0:dy||stick.y;
+                const blocked=Boolean(voyageFx?.blocking)||!state.choices.length||Boolean(state.voyageResult&&!state.sailingToIsland);
+                const autoSail=Boolean(state.voyageResult&&!state.islandSighted&&!state.sailingToIsland);
+                const jx=autoSail?1:blocked?0:dx||stick.x,jy=autoSail?0:blocked?0:dy||stick.y;
+                if(autoSail){helm.gear=1;helm.lateral=0;}
                 helm.thrust=jx;helmPanel?.setStick(jx,jy);
                 const hit=updateHelm(helm,state,jy,dt),speed=helmSpeed(helm);
                 if(!isCelebrating(mapMotion)&&speed)advanceMap(state,Math.sign(speed),dt*Math.abs(speed),mapMotion?.width??800);
+                if(autoSail){
+                    const stop=explorationRoute(state.completedPaths).total-400;
+                    if(state.mapDistance>=stop){
+                        state.mapDistance=stop;state.mapFurthest=Math.min(state.mapFurthest,stop);
+                        state.islandSighted=true;helm.thrust=0;helmPanel?.release();if(mapMotion)mapMotion.courseReveal=explorationRoute(state.completedPaths).total;
+                    }
+                }
+                if(state.islandSighted&&pendingIslandDialogue){
+                    const next=pendingIslandDialogue;pendingIslandDialogue=null;
+                    // Reveal the destination before the line announces it.
+                    if(mapMotion)mapMotion.courseReveal=explorationRoute(state.completedPaths).total;
+                    drawMap(dt);next();
+                }
                 voyageTriggers(dt);
                 if(sailTutorial.active){
                     sailFrom??=state.mapDistance;
@@ -1073,9 +1109,7 @@ function frame(time){
             }else if(!isCelebrating(mapMotion))advanceMap(state,dx,dt,mapMotion?.width??800);
             const encounter=mapEncounter(state);
             if(encounter&&state.compassVoyage){sailTutorial.stop();helm.lateral=0;helm.thrust=0;if(stick.x||stick.y)helmPanel?.release();}
-            if(encounter?.id==='climb'&&state.compassVoyage&&!state.stormTalkSeen&&!voyageFx){startStormTalk();drawMap(dt);}
-            else if(encounter?.id==='climb'&&voyageFx?.kind==='bubbles')drawMap(dt);
-            else if(['pond','climb'].includes(encounter?.id))openReef();
+            if(['pond','climb'].includes(encounter?.id)){ if(encounter.id==='climb'){voyageFx=null;state.stormTalkSeen=true;stormTalkWait=0;} openReef(); }
             else if(state.compassVoyage&&encounter&&!voyageUI.active){
                 // The coconut pirates open fire before anyone speaks.
                 if(encounter.id==='tutorial'&&!state.volleySeen){if(!voyageFx)startFx('volley',VOLLEY.duration,{onDone:()=>{state.volleySeen=true;save();}});drawMap(dt);}
@@ -1132,4 +1166,4 @@ export function beginVoyage(criterion){
 }
 save();render();requestAnimationFrame(frame);
 
-function resetJourneyState(){voyageUI.stop();sailTutorial.stop();helm=createHelm();voyageFx=null;pirateZoomK=null;stormTalkWait=0;stick={x:0,y:0};harborTutorial.stop();music.reset();state=freshState();document.dispatchEvent(new Event('journey-restarted'));}
+function resetJourneyState(){voyageUI.stop();sailTutorial.stop();helm=createHelm();voyageFx=null;pirateZoomK=null;stormTalkWait=0;pendingIslandDialogue=null;stick={x:0,y:0};harborTutorial.stop();music.reset();state=freshState();document.dispatchEvent(new Event('journey-restarted'));}

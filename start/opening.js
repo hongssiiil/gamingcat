@@ -1,8 +1,9 @@
+import { typeText } from '../script/road/typewriter.js';
 // The opening uses the approved harbor artwork, without the preview page UI.
 export function playHarborOpening() {
 return new Promise(resolve => {
 const W=1672,H=941;
-const names=["01-sky-sea-base","02-cloud-bank","03-distant-island","04-wooden-pier","06-lantern","07-guiding-star","08-water-glints","10-cat-original","15-pier-approved","16-pier-gray-trim"];
+const names=["01-sky-sea-base","02-cloud-bank","03-distant-island","04-wooden-pier","07-guiding-star","08-water-glints","10-cat-original","15-pier-approved","16-pier-gray-trim"];
 const dialog=document.createElement('dialog');
 dialog.id='harbor-opening';
 dialog.setAttribute('aria-label','별섬으로 향하는 여정의 시작');
@@ -84,7 +85,7 @@ function showLine(index){
  portrait.alt=current.speaker;
  portraitFrame.dataset.speaker=current.speaker;
  speaker.textContent=current.speaker;
- line.textContent=current.text;
+ typeText(line,current.text);
  dialogue.hidden=false;
  next.focus({preventScroll:true});
 }
@@ -111,7 +112,9 @@ function drawCat(){
  ctx.drawImage(images['10-cat-original'],0,0);ctx.restore();
 }
 function drawPair(){
- ctx.save();ctx.translate(0,342);ctx.scale(1000/1672,600/941);
+ // Bring the seated pair above the lower dialogue panel. The tighter crop
+ // lets the player and Tiny remain visible together while keeping the pier.
+ ctx.save();ctx.translate(0,220);ctx.scale(1200/1672,700/941);
  ctx.drawImage(images['04-wooden-pier'],0,0,1672,941);
  // Preserve the user's selected seated pose; remove only the illustrated cat and moving cloth.
  ctx.save();ctx.beginPath();ctx.rect(0,0,1672,941);path(cape);path(replacedCat);ctx.clip('evenodd');
@@ -136,10 +139,6 @@ function draw(){
  ctx.save();ctx.translate(0,1228);ctx.scale(1,-.63);sprite('03-distant-island',[65,215,2050,285],900,526,640,89,.16);ctx.restore();
  sprite('08-water-glints',[0,320,1672,500],0,625,1700,300,.13);
  drawPair();
- // Lantern stays behind the seated pair, on the open part of the planks.
- glow(455,728,70,28,.18);
- ctx.save();ctx.filter='brightness(.94)';sprite('06-lantern',[225,110,640,1230],439,670,27,52);ctx.restore();
- glow(452,705,43,50,.15);
  ctx.restore();
 }
 

@@ -1,3 +1,4 @@
+import { typeText } from './typewriter.js';
 const steps = [
     { id: 'intro', title: '튜토리얼', text: '주변을 살펴보기 전에 잠깐 설명해줄게!' },
     { id: 'treasure', target: '[data-target="chest"]', title: '보물상자', text: '보물상자는 저기에 있어!', camera: 'chest' },
@@ -77,7 +78,7 @@ export function createHarborTutorial({ root, focusCamera, onStep, onStop, onComp
         const title = make('h2','',step.title || '티니'); title.id = 'harbor-guide-title';
         title.hidden = !step.title;
         const text = make('p','',step.text); text.id = 'harbor-guide-text';
-        copy.append(title,text); card.append(portrait,copy);
+        copy.append(title,text); card.append(portrait,copy); typeText(text,step.text);
         if (!step.action) {
             const controls = make('div','harbor-guide-controls');
             if (step.id === 'intro') {

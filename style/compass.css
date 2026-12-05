@@ -29,6 +29,15 @@
     box-shadow:0 -4px 0 0 #1a1009,0 4px 0 0 #1a1009,-4px 0 0 0 #1a1009,4px 0 0 0 #1a1009;
     border:0!important; border-radius:0!important;
 }
+
+/* Keep dialogue and popup reveals brief and understated. */
+.voyage-compass.is-arriving { animation:compass-arrive .12s ease-out both; }
+#Road #road-flow-dialog[data-voyage][open]>:not(.compass-advice) { animation:popup-in .12s ease-out both; }
+#Road #road-modal[open] { animation:popup-in .12s ease-out both; }
+.compass-advice { animation:advice-pop .12s ease-out both; }
+@keyframes popup-in { from { opacity:0; } to { opacity:1; } }
+@keyframes compass-arrive { from { opacity:0; } to { opacity:1; } }
+@keyframes advice-pop { from { opacity:0; } to { opacity:1; } }
 /* Buttons: flat colour, a single 2px dark pixel outline, a 2px drop that closes when pressed. */
 #Road #road-flow-dialog :is(.compass-confirm,.compass-retry,.compass-advice-ok) {
     min-height:56px; margin:4px; padding:12px 34px; border:0; border-radius:0; border-image:none;
@@ -184,4 +193,18 @@
  .voyage-dialogue .opening-portrait-frame { width:48px; height:48px; }
  .voyage-dialogue .opening-line { font-size:16px; }
  .voyage-compass { width:175px; height:175px; }
+}
+
+#Road #road-flow-dialog[data-voyage="dialogue"][open]:not(:modal) {
+    position:fixed; z-index:2300; inset:auto 0 max(12px,env(safe-area-inset-bottom)); margin:0 auto;
+    width:min(820px,calc(100vw - 32px)); max-height:38dvh;
+    overflow:auto; pointer-events:auto;
+}
+#Road #road-flow-dialog[data-voyage="dialogue"][open]:not(:modal) button { pointer-events:auto; }
+#Road #road-flow-dialog[data-voyage="dialogue"] .voyage-dialogue {
+    box-sizing:border-box; min-width:0;
+}
+/* Sailing continues behind the dialogue; its controls return when it closes. */
+#Road:has(#road-flow-dialog[data-voyage="dialogue"][open]:not(:modal)) :is(.voyage-helm,#road-help) {
+    visibility:hidden; pointer-events:none;
 }
