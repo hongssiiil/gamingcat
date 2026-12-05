@@ -1,5 +1,5 @@
 import { explorationRoute, sampleExploration, mapEncounter, explorationScale, cameraTarget, advanceRouteDistance, SAILING_SPEED, ENCOUNTER_DISTANCE } from './exploration.js';
-import {createSurveyRhythm,advanceSurveyRhythm,pressSurveyNote,restoreSurveyRhythm} from './reef-rhythm.js';
+import {createSurveyRhythm,advanceSurveyRhythm,pressSurveyNote,restoreSurveyRhythm,SURVEY_STEPS} from './reef-rhythm.js';
 
 export const REEF_CHOICES = {
     north: { label:'북쪽 우회', reply:'알겠어. 돌아가는 데 시간이 더 걸리지만, 새 항로로 표시할게.' },
@@ -269,14 +269,14 @@ export function advanceReef(state,dt,width=800){
         }else if(status==='retry')rhythm.reveal=0;
         else{
             const path=measuredPath(reef.surveyPath),total=path.at(-1).distance,camera=reefCamera(state,width,0,1);
-            const travelled=advanceRouteDistance(path,before/5*total,SAILING_SPEED*dt,camera.sx,camera.sy);
-            rhythm.reveal=Math.min(rhythm.hits,travelled/total*5);
+            const travelled=advanceRouteDistance(path,before/SURVEY_STEPS*total,SAILING_SPEED*dt,camera.sx,camera.sy);
+            rhythm.reveal=Math.min(rhythm.hits,travelled/total*SURVEY_STEPS);
         }
-        reef.boat=sampleReefPath(reef.surveyPath,rhythm.reveal/5);
-        if(cleared&&rhythm.reveal>=5-1e-8){
-            rhythm.reveal=5;reef.surveySolved=true;reef.phase='zoomOut';reef.progress=1;reef.zoomProgress=1;
+        reef.boat=sampleReefPath(reef.surveyPath,rhythm.reveal/SURVEY_STEPS);
+        if(cleared&&rhythm.reveal>=SURVEY_STEPS-1e-8){
+            rhythm.reveal=SURVEY_STEPS;reef.surveySolved=true;reef.phase='zoomOut';reef.progress=1;reef.zoomProgress=1;
             reef.boat=sampleReefPath(reef.surveyPath,1);
-            state.events.push({type:'reef-survey-complete',nodeId:reefNodeId(state),notes:5,attempts:rhythm.attempt});
+            state.events.push({type:'reef-survey-complete',nodeId:reefNodeId(state),notes:SURVEY_STEPS,attempts:rhythm.attempt});
         }
         return false;
     }

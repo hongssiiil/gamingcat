@@ -53,7 +53,12 @@
 @media(prefers-reduced-motion:reduce) { #Road .road-reef-target,#Road .road-reef-rhythm::before,#Road .road-reef-rhythm::after { animation:none!important; transition:none; } }
 
 /* Touch rhythm keys: square pixel caps, with one hit per press. */
-#Road .road-reef-pad { display:grid; grid-template-columns:repeat(4,minmax(48px,64px)); justify-content:center; gap:10px; margin:10px 42px 8px 0; }
+/* Keys sit in a keyboard-style inverted T: ↑ above ← ↓ →, so a thumb reaches all four. */
+#Road .road-reef-pad { display:grid; grid-template-columns:repeat(3,minmax(48px,64px)); grid-template-areas:". up ." "left down right"; justify-content:center; gap:6px 8px; margin:10px 42px 8px 0; }
+#Road .road-reef-pad [data-direction="up"] { grid-area:up; }
+#Road .road-reef-pad [data-direction="left"] { grid-area:left; }
+#Road .road-reef-pad [data-direction="down"] { grid-area:down; }
+#Road .road-reef-pad [data-direction="right"] { grid-area:right; }
 #Road .road-reef-panel .road-reef-pad-key {
     min-width:48px; min-height:52px; padding:4px; border:3px solid #284955;
     border-radius:0; background:#f0ddb3; color:#24485a; font:26px/1 var(--game-font-body);
@@ -66,6 +71,6 @@
     #Road[data-stage="reef"][data-reef-phase="survey"] .road-controls { display:none; }
 }
 @media(max-width:600px) {
-    #Road .road-reef-pad { grid-template-columns:repeat(4,minmax(44px,1fr)); gap:7px; margin:8px 40px 6px 0; }
+    #Road .road-reef-pad { grid-template-columns:repeat(3,minmax(48px,60px)); gap:5px 7px; margin:8px 40px 6px 0; }
     #Road .road-reef-panel .road-reef-pad-key { min-width:44px; min-height:48px; font-size:24px; }
 }

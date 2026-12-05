@@ -11,7 +11,9 @@ import { createHarborTutorial } from './road/harbor-tutorial.js';
 import { harborPath, harborApproach, createHarborFollower, followHarborPlayer } from './road/harbor-motion.js';
 import { enterReef, selectReef, playReefNote, returnToReef, sailReefChannel, advanceReef, moveReefBoat, reefRecommendation, reefMapPoint, reefReturnCameraX, reefNodeId, reefKind, reefTitle, reefChoiceLabel, objectParticle } from './road/reef.js';
 import { reefPanel,updateReefRhythm } from './road/reef-ui.js';
-import {playSurveyBeep,syncSurveyBeat} from './road/reef-rhythm.js';
+import {playSurveyBeep,syncSurveyBeat,surveyNotes,SURVEY_STEPS,NOTE_SYMBOLS} from './road/reef-rhythm.js';
+// The current round's notes, e.g. "↑ → ↓ ← ↑ ↑ →", for the hint text.
+const surveyOrder=()=>surveyNotes(state.reef?.rhythm).map(d=>NOTE_SYMBOLS[d]).join(' ');
 import { puzzleHelpAnswer } from './road/puzzle-help.js';
 import { music } from './music.js';
 import { roadMusicTrack } from './music-player.js';
@@ -671,7 +673,7 @@ function renderReefPanel(){
         if(!reefChoiceQueued&&!voyageUI.active){reefChoiceQueued=true;queueMicrotask(()=>{reefChoiceQueued=false;choosePassage();});}
         return;
     }
-    sheet.querySelector('.road-explore-description').textContent=state.reef.phase==='choice'?'WASD 또는 방향키로 배를 움직여 '+['north','channel',...(state.reef.surveySolved?[]:['survey'])].map(choice=>reefChoiceLabel(state,choice)).join(', ')+' 핀에 도착하면 선택됩니다. 티니: '+reefRecommendation(state).text:state.reef.phase==='survey'?'노트가 왼쪽 판정 링에 들어오면 방향키 또는 WASD를 누르세요. ↑ → ↓ → ↑ 순서로 다섯 번 성공하면 물길을 발견합니다.':state.reef.phase==='zoom'?reefTitle(state)+objectParticle(reefTitle(state))+' 확대하는 중입니다.':'';
+    sheet.querySelector('.road-explore-description').textContent=state.reef.phase==='choice'?'WASD 또는 방향키로 배를 움직여 '+['north','channel',...(state.reef.surveySolved?[]:['survey'])].map(choice=>reefChoiceLabel(state,choice)).join(', ')+' 핀에 도착하면 선택됩니다. 티니: '+reefRecommendation(state).text:state.reef.phase==='survey'?'노트가 왼쪽 판정 링에 들어오면 방향키 또는 WASD를 누르세요. '+surveyOrder()+' 순서로 '+SURVEY_STEPS+'번 성공하면 물길을 발견합니다.':state.reef.phase==='zoom'?reefTitle(state)+objectParticle(reefTitle(state))+' 확대하는 중입니다.':'';
     sheet.querySelector('.road-reef-panel')?.remove();
     sheet.append(reefPanel(state,{
         back:()=>{returnToReef(state);save();renderReefPanel();drawMap();},
@@ -809,7 +811,7 @@ function helpAnswer(command){
     if(stage==='pond'||stage==='climb')return puzzleHelpAnswer(state,command);
     if(stage==='fork'){const q=forkScenario();return{hint:'추천의 이유와 내가 중요하게 생각하는 것을 나란히 놓아 보세요.',plan:'WASD 또는 방향키로 원하는 곳으로 걸어가세요. 저는 추천 길로 계속 당겨요. 대각선으로 움직이거나 되돌아가며 방향을 조절할 수 있어요. 랜드마크에 도착하면 선택이 기록돼요.',solve:`저는 ‘${q.options[q.recommended]}’을 추천해요. ${q.reason} 이 상황에 하나의 정답이 있는 것은 아니에요.`}[command];}
     if(stage==='reef')return state.reef.phase==='survey'
-        ?{hint:'흘러오는 방향 노트가 왼쪽 링에 들어오는 순간을 기다려 봐.',plan:'방향키나 WASD를 박자에 맞춰 눌러 봐. 놓쳐도 1초 뒤 처음부터 다시 시작해.',solve:'↑ → ↓ → ↑ 순서야. 다섯 박자를 따라가면 숨겨진 물길이 연결돼.'}[command]
+        ?{hint:'흘러오는 방향 노트가 왼쪽 링에 들어오는 순간을 기다려 봐.',plan:'방향키나 WASD를 박자에 맞춰 눌러 봐. 놓쳐도 1초 뒤 처음부터 다시 시작해.',solve:surveyOrder()+' 순서야. '+SURVEY_STEPS+'박자를 따라가면 숨겨진 물길이 연결돼.'}[command]
         :'우회하거나, 암초 사이를 통과하거나, 주변부터 살펴볼 수 있어.';
     if(stage==='map')return{hint:'당신이 만든 지도에 다음 장애물이 표시되어 있어요.',plan:'A/D 또는 좌우 방향키로 항로를 따라 배를 움직여 봐. 암초 앞에서는 새 항로를 고를 수 있어.',solve:`다음 구역은 ${nextCheckpoint(state).label}입니다. 항로를 따라가 보세요.`}[command];
     return '도움이 필요한 항구, 갈림길, 지도, 퍼즐에서 다시 불러 주세요.';

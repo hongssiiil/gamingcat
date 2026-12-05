@@ -6,6 +6,7 @@ import { person, islet, strandedShip, port, rock, burst, volleyRocks, starIsle, 
 import { CHECKPOINTS } from './content.js';
 import { objectParticle, reefMarkers, reefGeometry, reefMapPoint, sampleReefPath, reefCamera, reefChoiceMarkers, reefRecommendation, reefSurveyPath, reefTitle, reefChoiceLabel, REEF_ROCKS, reefSailingPath, reefSailingProgress, sailingMapRoute } from './reef.js';
 import { BODY_FONT, EMPHASIS_FONT, gameFontsReady } from '../game-fonts.js';
+import { SURVEY_STEPS } from './reef-rhythm.js';
 import { voyageIconRows, PALETTE as VOYAGE_PALETTE, drawVoyageIcon, drawStormIcon } from './voyage-icons.js';
 import { chartClearance, paintSeaChart, CHART_TOP, CHART_BOTTOM, CELL } from './sea-chart.js';
 await gameFontsReady;
@@ -653,7 +654,7 @@ export function createInkMap(canvas,{width=800,height=480}={}){
             if(state.reef.phase==='choice'&&!state.compassVoyage)for(const marker of reefChoiceMarkers(state,geometry)){
                 reefWaterPath(state.reef.guideOrigin??geometry.entry,marker,project,marker.choice===reefRecommendation(state).choice);
             }
-            const reveal=state.reef.surveySolved?1:(state.reef.rhythm?.reveal??0)/5;
+            const reveal=state.reef.surveySolved?1:(state.reef.rhythm?.reveal??0)/SURVEY_STEPS;
             if(reveal>0)sailingLine(state.reef.surveyPath??reefSurveyPath(geometry),project,reveal);
             if(['sailing','zoomOut'].includes(state.reef.phase))sailingLine(reefSailingPath(state,geometry),project,reefSailingProgress(state,geometry));
             else if(state.reef.trail?.length>1)sailingLine(state.reef.phase==='survey'?state.reef.trail:[...state.reef.trail,[state.reef.boat.x,state.reef.boat.y]],project);
