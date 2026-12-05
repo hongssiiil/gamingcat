@@ -22,6 +22,36 @@ export function endingRecords({choices=[],battles=[]}={},result){
 export function constellationName(records){
     return {cat:'함께 걷는 검은고양이자리',compass:'자신의 길을 낸 나침반자리',traveler:'숲을 건넌 여행자자리'}[constellationTheme(records)];
 }
+// The voyage constellation is named by the tokens left at the end. Each step
+// down leans a little more on Tini, told as an image rather than a score:
+// a lone sail, two sails side by side, a cat lighting the way, then a cat
+// carrying the traveller along.
+export const VOYAGE_CONSTELLATIONS=Object.freeze([
+    {min:20,name:'외돛자리',theme:'loneSail'},
+    {min:10,name:'쌍돛자리',theme:'twinSail'},
+    {min:0,name:'등불고양이자리',theme:'lanternCat'},
+    {min:-Infinity,name:'고양이품자리',theme:'cradleCat'},
+]);
+const voyageConstellation=(tokens=30)=>{
+    const left=Number.isFinite(tokens)?tokens:30;
+    return VOYAGE_CONSTELLATIONS.find(c=>left>=c.min);
+};
+export function voyageConstellationName(tokens=30){return voyageConstellation(tokens).name;}
+// The faint pixel picture drawn behind the voyage constellation.
+export function voyageConstellationTheme(tokens=30){return voyageConstellation(tokens).theme;}
+export const STARTING_TOKENS=30;
+// Ending stats: tokens spent, how many recommended choices followed Tini, and play time.
+export function journeyStats(journey={},records=[],now=Date.now()){
+    const tokens=Number.isFinite(journey.tokens)?journey.tokens:STARTING_TOKENS;
+    const known=records.filter(r=>typeof r.accepted==='boolean');
+    const seconds=Number.isFinite(journey.startedAt)?Math.max(0,Math.round((now-journey.startedAt)/1000)):null;
+    return {spent:Math.max(0,STARTING_TOKENS-tokens),followed:known.filter(r=>r.accepted).length,total:known.length,seconds};
+}
+export function formatPlayTime(seconds){
+    if(!Number.isFinite(seconds))return '-';
+    const m=Math.floor(seconds/60),s=seconds%60;
+    return m?`${m}분 ${s}초`:`${s}초`;
+}
 export function constellationTheme(records){
     const accepted=records.filter(r=>r.accepted===true).length,rejected=records.filter(r=>r.accepted===false).length;
     return accepted>rejected?'cat':rejected>accepted?'compass':'traveler';

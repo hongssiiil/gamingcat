@@ -1169,7 +1169,7 @@ function frame(time){
         if(saveElapsed>0.5){saveElapsed=0;save();}
     }if(active()&&harborTutorial.active)harborTutorial.update();requestAnimationFrame(frame);
 }
-export function enterRoad(){root.classList.replace('screen','screen-active');keys.clear();render();if(!flowDialog.open)view.focus({preventScroll:true});if(state.stage==='forest'&&state.harborRoom==='deck'&&!state.harborTutorialDone){harborRoute=[];harborTutorial.start();}}
+export function enterRoad(){state.startedAt??=Date.now();root.classList.replace('screen','screen-active');keys.clear();render();if(!flowDialog.open)view.focus({preventScroll:true});if(state.stage==='forest'&&state.harborRoom==='deck'&&!state.harborTutorialDone){harborRoute=[];harborTutorial.start();}}
 export function exitRoad(){harborTutorial.stop();sailTutorial.stop();closeHelp(false);root.classList.replace('screen-active','screen');keys.clear();if(modal.open)closeModal();if(flowDialog.open)flowDialog.close();save();}
 export function getCurrentRoadBattleBackground(kind=roadBattleKind(state)){
     return kind==='mole'?'./images/battle/battle_bg_sand_night.png':'./images/battle/battle_bg_deck_night.png';

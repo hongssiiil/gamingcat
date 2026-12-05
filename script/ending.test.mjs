@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {endingScenes,SCENE_NAMES,starPositions,scatteredPositions,endingAnimation,ENDING_DURATION} from './ending-model.js';
+import {endingScenes,SCENE_NAMES,starPositions,scatteredPositions,endingAnimation,ENDING_DURATION,voyageConstellationName,journeyStats,formatPlayTime} from './ending-model.js';
 
 test('the second passage records its own choice without overwriting the first puzzle record',()=>{
     const nodes=endingScenes({completed:['pond','climb'],events:[
@@ -70,4 +70,21 @@ test('voyage stars gather in one compact cluster, stay apart, and repeat for the
     const xs=a.map(p=>p.x),ys=a.map(p=>p.y);
     assert(Math.max(...xs)-Math.min(...xs)<.4);assert(Math.max(...ys)-Math.min(...ys)<.25);
     for(let i=0;i<a.length;i++)for(let j=i+1;j<a.length;j++)assert(Math.hypot((a[i].x-a[j].x)*1.6,a[i].y-a[j].y)>.08);
+});
+
+test('the voyage constellation is named by tokens left, and the stats line counts spent tokens, followed advice and time',()=>{
+    assert.deepEqual([30,20,19,10,9,0,-1,-15].map(voyageConstellationName),['외돛자리','외돛자리','쌍돛자리','쌍돛자리','등불고양이자리','등불고양이자리','고양이품자리','고양이품자리']);
+    assert.equal(voyageConstellationName(undefined),'외돛자리');
+    const records=[{accepted:true},{accepted:false},{accepted:null},{accepted:true}];
+    assert.deepEqual(journeyStats({tokens:-4,startedAt:1000},records,1000+754000),{spent:34,followed:2,total:3,seconds:754});
+    assert.deepEqual(journeyStats({},[]),{spent:0,followed:0,total:0,seconds:null});
+    assert.equal(formatPlayTime(754),'12분 34초');assert.equal(formatPlayTime(9),'9초');assert.equal(formatPlayTime(null),'-');
+});
+
+test('each voyage constellation name has its own faint background picture',async()=>{
+    const {voyageConstellationTheme}=await import('./ending-model.js');
+    const {WATERMARKS}=await import('./ending-art.js');
+    const themes=[25,15,5,-5].map(voyageConstellationTheme);
+    assert.deepEqual(themes,['loneSail','twinSail','lanternCat','cradleCat']);
+    for(const theme of themes){const rows=WATERMARKS[theme];assert.ok(rows?.length>8);assert.equal(new Set(rows.map(r=>r.length)).size,1);}
 });
