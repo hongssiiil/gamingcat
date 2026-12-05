@@ -10,7 +10,7 @@ dialog.innerHTML=`<div class="opening-scene"><canvas width="1672" height="941" r
 <section class="opening-dialogue" aria-label="컷씬 대화" hidden>
  <div class="opening-portrait-frame"><img class="opening-portrait" alt=""></div>
  <div class="opening-dialogue-copy" aria-live="polite" aria-atomic="true"><h2 class="opening-speaker"></h2><p class="opening-line"></p></div>
- <button type="button" class="opening-next" aria-label="다음 대사" aria-keyshortcuts="Space Enter">Space / Enter <span aria-hidden="true">▼</span></button>
+ <button type="button" class="opening-next" aria-label="다음 대사" aria-keyshortcuts="Space Enter">확인 [Enter] <span aria-hidden="true">▼</span></button>
 </section>
 <button type="button" class="opening-skip" autofocus>건너뛰기</button>`;
 document.body.append(dialog);

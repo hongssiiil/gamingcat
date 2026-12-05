@@ -3,7 +3,7 @@
 #Road #road-flow-dialog[data-voyage] { width:min(820px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; color:#e9d7ac; }
 #Road #road-flow-dialog[data-voyage]::backdrop { background:transparent; }
 #Road #road-flow-dialog[data-voyage="compass"]::backdrop { background:#060e15e0; }
-/* Dialogue prompt matches the opening cutscene: plain "Space / Enter ▼". */
+/* Dialogue prompt matches the opening cutscene: plain "확인 [Enter] ▼". */
 #Road #road-flow-dialog .voyage-dialogue .opening-next { min-height:44px; margin-top:8px; padding:8px 0 0 14px; border:0; border-image:none; border-radius:0; box-shadow:none; background:transparent; color:#6c512c; font:14px var(--game-font-body); translate:none; }
 #Road #road-flow-dialog .voyage-dialogue .opening-next span { display:inline-block; margin-left:12px; font-size:14px; }
 #Road #road-flow-dialog .voyage-dialogue .opening-next:hover { color:#382515; background:transparent; }
