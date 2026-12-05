@@ -62,7 +62,7 @@
 .compass-star-icon { display:block; width:99px; height:99px; margin:-25px 0 -22px; background:no-repeat 0 0 / 200% 100%; image-rendering:pixelated; animation:star-frames var(--twinkle,2.4s) steps(1) infinite; pointer-events:none; }
 @keyframes star-frames { 0% { background-position:0 0; } 50% { background-position:100% 0; } }
 .compass-star-name { position:relative; color:var(--hi); font:400 24px/1.3 var(--game-font-emphasis,var(--game-font-body)); letter-spacing:.08em; text-shadow:2px 2px 0 #000,-2px 0 0 #000,0 -2px 0 #000; }
-.compass-option { max-width:210px; color:#efe4c8; font-size:16px; line-height:1.5; word-break:keep-all; text-shadow:2px 2px 0 #000; }
+.compass-option { max-width:210px; color:#efe4c8; font-size:16px; line-height:1.5; word-break:keep-all; }
 .compass-star:hover .compass-star-name { translate:0 -2px; }
 .compass-star[aria-pressed="true"] .compass-star-icon { animation-duration:calc(var(--twinkle,2.4s) / 2); }
 .compass-star[aria-pressed="true"] .compass-star-name::before,.compass-star[aria-pressed="true"] .compass-star-name::after { content:'▶'; position:absolute; top:3px; left:-24px; font-size:16px; }
