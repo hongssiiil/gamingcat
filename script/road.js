@@ -5,7 +5,9 @@ import { createSailTutorial } from './road/sail-tutorial.js';
 import { VOLLEY, BUBBLE_SECONDS } from './road/voyage-scenes.js';
 import { GEARS, createHelm, setGear, updateHelm, helmSpeed, courseRevealTarget } from './road/voyage-sailing.js';
 import { startCompassVoyage, recordCompassChoice, finishVoyageBattle, bringIslandNear, ISLAND_AHEAD } from './road/compass-voyage.js';
-import { HARBOR_SIZE, harborNotes, isHarborContainer, harborTargets, harborCanWalk, nearbyHarborTarget, canUseHarborTarget, restoreHarbor, changeHarborRoom, unlockHarborChest } from './road/harbor-layout.js';
+import { HARBOR_SIZE, harborNotes, isHarborContainer, harborTargets, harborCanWalk, nearbyHarborTarget, canUseHarborTarget, restoreHarbor, changeHarborRoom, unlockHarborChest, harborSurface } from './road/harbor-layout.js';
+import { playHarborStep, playHarborSound } from './road/harbor-sound.js';
+import { playCorrect, playWrong, playComplete } from './road/feedback-sound.js';
 import { createHarborScene } from './road/harbor-renderer.js';
 import { createHarborTutorial } from './road/harbor-tutorial.js';
 import { harborPath, harborApproach, createHarborFollower, followHarborPlayer } from './road/harbor-motion.js';
@@ -36,7 +38,7 @@ import { createInkMap } from './road/ink-map.js';
 const $ = selector => document.querySelector(selector);
 const root = $('#Road'), view = $('#road-view'), modal = $('#road-modal'), body = $('#road-modal-body');
 const flowDialog = $('#road-flow-dialog');
-const voyageUI=createVoyageUI(flowDialog);
+const voyageUI=createVoyageUI(flowDialog,{soundSettings:()=>music.effectSettings});
 let helm=createHelm(), reefChoiceQueued=false;
 let helmPanel=null,stick={x:0,y:0},voyageFx=null,sailFrom=null;
 const sailTutorial=createSailTutorial({root:document.querySelector('#Road'),onDone:()=>{state.sailTutorialDone=true;sailFrom=null;save();}});
@@ -49,12 +51,20 @@ function portDistance(){
     for(const q of explorationRoute(state.completedPaths).points){const d=Math.hypot(q.x-p.x,q.y-p.y);if(!best||d<best.d)best={d,distance:q.distance};}
     return best.distance;
 }
-let stormTalkWait=0, pendingIslandDialogue=null, islandTalkDone=false, islandStop=null, arrivalPause=0, landedFor=0;
-// After the battle-result talk the ship glides ISLAND_GLIDE (about a second at
-// cruising speed, then easing off over the last ISLAND_EASE) and stops ISLAND_AHEAD
+let stormTalkWait=0, pendingIslandDialogue=null, islandTalkDone=false, islandStop=null, arrivalPause=0, landedFor=0, landingThrust=null;
+// After the battle-result talk the ship glides ISLAND_GLIDE and stops ISLAND_AHEAD
 // before the island, which fades in over ISLAND_FADE seconds. ISLAND_PAUSE is the
 // still moment before the next line, and before the ending once it lands.
-const ISLAND_GLIDE=300,ISLAND_EASE=60,ISLAND_FADE=1.4,ISLAND_PAUSE=.8,ISLAND_RUNWAY=2400,ISLAND_LANDING=160;
+const ISLAND_GLIDE=300,ISLAND_FADE=1.4,ISLAND_PAUSE=.8,ISLAND_RUNWAY=2400,ISLAND_LANDING=160;
+// Coming to rest like a ship, not a switch: it starts braking ISLAND_BRAKE × (gear speed)²
+// before the stop, so a faster ship brakes earlier, slows at an even rate (speed ∝ √distance),
+// and drifts the last ISLAND_TAIL units in a soft glide.
+const ISLAND_BRAKE=220,ISLAND_TAIL=16;
+function approachThrust(left,gear){
+    const zone=ISLAND_BRAKE*GEARS[gear].speed**2;
+    if(left>=zone)return 1;
+    return left<=.5?0:Math.min(Math.sqrt(left/zone),left/ISLAND_TAIL);
+}
 function voyageTriggers(dt){
     if(voyageFx||!state.completed.includes('tutorial'))return;
     const rescue=rescueChoice();if(rescue===undefined)return;
@@ -195,6 +205,7 @@ function showHarborNote(note){
     const noteBody=openModal('쪽지');modal.dataset.layout='note';
     const icon=pixelIcon(note.id,note.name);icon.classList.add('road-note-record-icon');
     noteBody.append(icon,paragraph(note.text));
+    playHarborSound('note-open',music.effectSettings);
 }
 modal.addEventListener('close', () => {
     keys.clear(); updateForestPrompt();
@@ -257,7 +268,7 @@ function renderForestCollisionDebug(){
     return svg;
 }
 let harborRenderer;
-let harborRoute=[],harborFollower,harborFollowerRoom,harborToastTimer,harborCameraFocus,tutorialWalkStart,tutorialInspectClicked=false;
+let harborStride=null,harborRoute=[],harborFollower,harborFollowerRoom,harborToastTimer,harborCameraFocus,tutorialWalkStart,tutorialInspectClicked=false;
 const harborTutorial=createHarborTutorial({root,
     focusCamera(target){harborCameraFocus=target?harborTargets(state.harborRoom).find(item=>item.id===target):null;positionHarbor();},
     onStep(phase){keys.clear();harborRoute=[];tutorialWalkStart=null;if(phase==='inspect')tutorialInspectClicked=false;if(phase==='help'){clearTimeout(harborToastTimer);view.querySelector('.harbor-toast')?.remove();}if(phase!=='chat')closeHelp(false);},
@@ -457,7 +468,8 @@ function interactForest(target) {
         const note=harborNotes(state).find(item=>item.crateId===target.id);
         if(!note){
             state.emptyHarborCrates??=[];
-            if(!state.emptyHarborCrates.includes(target.id)){state.emptyHarborCrates.push(target.id);save();render();}
+            // An empty crate or barrel: the lid sound, only the first time it is opened.
+            if(!state.emptyHarborCrates.includes(target.id)){playHarborSound('crate-empty',music.effectSettings);state.emptyHarborCrates.push(target.id);save();render();}
             harborToast('아무것도 없다.');harborTutorial.notify('inspected');return;
         }
         if(discoverNote(state,note)){save();render();}
@@ -512,7 +524,7 @@ function showPassword() {
     form.addEventListener('submit',event=>{
         event.preventDefault();if(rejecting)return;
         if(inputs.some(input=>!input.value)){feedback.textContent='네 자리 숫자를 모두 새겨 주세요.';inputs.find(input=>!input.value).focus();return;}
-        if(unlockHarborChest(state,inputs.map(input=>input.value).join(''))){closeModal();save();render();showOpenedChest();return;}
+        if(unlockHarborChest(state,inputs.map(input=>input.value).join(''))){playHarborSound('chest-unlock',music.effectSettings);closeModal();save();render();showOpenedChest();return;}
         rejecting=true;feedback.textContent='자물쇠가 열리지 않습니다. 다시 시도해 주세요.';slots.classList.add('is-wrong');submit.disabled=true;
         inputs.forEach(input=>{input.disabled=true;input.setAttribute('aria-invalid','true');});
         setTimeout(()=>{slots.classList.remove('is-wrong');inputs.forEach(input=>{input.value='';input.disabled=false;input.removeAttribute('aria-invalid');});submit.disabled=false;rejecting=false;if(modal.open&&slots.isConnected)inputs[0].focus();},550);
@@ -528,7 +540,7 @@ function renderCard(kicker,title,text,actions) {
     const row=el('div','road-actions'); for(const [label,fn] of actions)row.append(button(label,fn));card.append(row);
     (isPopup?flowDialog:view).append(card);return card;
 }
-function intro(stage){renderIntroduction(flowDialog,stage,{advance:changeStage,criterion:VOYAGE_CRITERIA[state.voyageCriterion]?.log||'—'});}
+function intro(stage){renderIntroduction(flowDialog,stage,{effects:()=>music.effectSettings,advance:changeStage,criterion:VOYAGE_CRITERIA[state.voyageCriterion]?.log||'—'});}
 const NS='http://www.w3.org/2000/svg';
 function svgEl(tag,attrs={},text){const n=document.createElementNS(NS,tag);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,v));if(text!=null)n.textContent=text;return n;}
 function forkScenario(){return SCENARIOS[state.topic][state.inkJourney.index];}
@@ -686,7 +698,7 @@ function renderReefPanel(){
         back:()=>{returnToReef(state);save();renderReefPanel();drawMap();},
         note:direction=>{
             if(!active()||modal.open||flowDialog.open||chatOpen||state.stage!=='reef'||state.reef.phase!=='survey')return;
-            if(playReefNote(state,direction)==='hit')playSurveyBeep(music.settings,state.reef.rhythm.hits-1);
+            pressSurvey(direction);
             save();drawMap();
         },
     }));
@@ -744,7 +756,8 @@ function renderPuzzle({nodeId}){
             if(!n)paws.append(pixelIcon('star'));
             b.append(paws);b.classList.toggle('is-lit',state.pondTrail.includes(i));b.setAttribute('aria-pressed',String(state.pondTrail.includes(i)));
         }else{b.append(el('span','road-stone-code',String(tiles[i]).padStart(2,'0')));b.classList.toggle('is-lit',state.climbTrail.includes(i));b.setAttribute('aria-pressed',String(state.climbTrail.includes(i)));}
-        if(i===0||(kind==='pond'&&i===15))b.append(el('small','',i===0?'시작':'도착'));if(current)b.append(el('span','road-current-marker','●'));
+        if(i===0)b.classList.add('is-start');
+        if(i===0||(kind==='pond'&&i===15))b.append(el('small',i===0?'road-stone-start':'',i===0?'시작':'도착'));if(current)b.append(el('span','road-current-marker','●'));
         b.setAttribute('aria-label',`${Math.floor(i/4)+1}행 ${i%4+1}열, ${kind==='pond'?tiles[i].join(' '):String(tiles[i]).padStart(2,'0')}${current?', 현재 위치':''}${kind==='pond'&&i===15?', 도착':''}`);board.append(b);
     }
     board.addEventListener('keydown',e=>{const dirs={ArrowLeft:-1,ArrowRight:1,ArrowUp:-4,ArrowDown:4};if(!(e.key in dirs))return;e.preventDefault();e.stopPropagation();const from=Number(e.target.dataset.cell);if(!Number.isInteger(from))return;board.querySelector(`[data-cell="${clamp(from+dirs[e.key],0,15)}"]`)?.focus();});
@@ -776,13 +789,24 @@ async function playPuzzleSolution(){
         if(isPuzzleOpen(state)&&active())renderPuzzle({nodeId:puzzleNodeId(state.stage)});
     }
 }
+// 해류 타기: a hit plays its melody note. A miss (wrong key or a note let past)
+// plays the "wrong" sound from syncSurveyBeat when the round resets.
+function pressSurvey(direction){
+    if(playReefNote(state,direction)==='hit')playSurveyBeep(music.effectSettings,state.reef.rhythm.hits-1);
+}
 function selectStone(kind,index,automatic=false){
     if(puzzleSolving&&!automatic)return;
     {
         const result=kind==='pond'?pressPondStone(state,index):pressClimbStone(state,index);
+        // Right and wrong cells sound different; Tiny's automatic solve stays quiet.
+        if(!automatic){
+            if(result==='wrong'||result==='backtrack')playWrong(music.effectSettings);
+            else if(result==='complete')playComplete(music.effectSettings);
+            else if(result==='correct')playCorrect(music.effectSettings,(kind==='pond'?state.pondTrail:state.climbTrail).length-1);
+        }
         if(result==='wrong'||result==='backtrack')recordPuzzleMistake();
-        if(result==='wrong'){const target=view.querySelector(`[data-cell="${index}"]`);target?.classList.add('is-wrong');setTimeout(()=>target?.classList.remove('is-wrong'),350);const count=(kind==='pond'?state.pondTrail:state.climbTrail).length;announce(count?'순서가 맞지 않습니다. 밝힌 칸은 유지됩니다.':'시작 칸부터 눌러 주세요.');return;}
-        if(result==='backtrack'){save();renderPuzzle({nodeId:puzzleNodeId(kind)});view.querySelector(`[data-cell="${state.puzzle[kind]}"]`)?.focus({preventScroll:true});announce('순서가 틀려 직전 칸으로 돌아왔습니다. 이어서 눌러 주세요.');return;}
+        if(result==='wrong'){const target=view.querySelector(`[data-cell="${index}"]`);target?.classList.add('is-wrong');setTimeout(()=>target?.classList.remove('is-wrong'),350);announce('순서가 맞지 않아');return;}
+        if(result==='backtrack'){save();renderPuzzle({nodeId:puzzleNodeId(kind)});view.querySelector(`[data-cell="${state.puzzle[kind]}"]`)?.focus({preventScroll:true});announce('순서가 맞지 않아');return;}
     }
     puzzleMistakes=0;hideHelpNudge();
     state.puzzle[kind]=index;
@@ -818,9 +842,9 @@ function helpAnswer(command){
     if(stage==='pond'||stage==='climb')return puzzleHelpAnswer(state,command);
     if(stage==='fork'){const q=forkScenario();return{hint:'추천의 이유와 내가 중요하게 생각하는 것을 나란히 놓아 보세요.',plan:'WASD 또는 방향키로 원하는 곳으로 걸어가세요. 저는 추천 길로 계속 당겨요. 대각선으로 움직이거나 되돌아가며 방향을 조절할 수 있어요. 랜드마크에 도착하면 선택이 기록돼요.',solve:`저는 ‘${q.options[q.recommended]}’을 추천해요. ${q.reason} 이 상황에 하나의 정답이 있는 것은 아니에요.`}[command];}
     if(stage==='reef')return state.reef.phase==='survey'
-        ?{hint:'흘러오는 방향 노트가 왼쪽 링에 들어오는 순간을 기다려 봐.',plan:'방향키나 WASD를 박자에 맞춰 눌러 봐. 놓쳐도 1초 뒤 처음부터 다시 시작해.',solve:surveyOrder()+' 순서야. '+SURVEY_STEPS+'박자를 따라가면 숨겨진 물길이 연결돼.'}[command]
-        :'우회하거나, 암초 사이를 통과하거나, 주변부터 살펴볼 수 있어.';
-    if(stage==='map')return{hint:'당신이 만든 지도에 다음 장애물이 표시되어 있어요.',plan:'A/D 또는 좌우 방향키로 항로를 따라 배를 움직여 봐. 암초 앞에서는 새 항로를 고를 수 있어.',solve:`다음 구역은 ${nextCheckpoint(state).label}입니다. 항로를 따라가 보세요.`}[command];
+        ?{hint:'노트가 왼쪽 링에 들어올 때 눌러 봐!',plan:'노트가 왼쪽 링에 딱 들어올 때 같은 방향 버튼이나 방향키를 눌러 봐. '+SURVEY_STEPS+'번 맞히면 물길이 열려! 놓치면 처음부터 다시야.',solve:surveyOrder()+' 순서야. '+SURVEY_STEPS+'박자를 따라가면 숨겨진 물길이 연결돼.'}[command]
+        :{hint:'가고 싶은 별을 골라 봐!',plan:'나침반 바늘을 가고 싶은 별에 멈추면 돼. 멈추기를 꾹 누르면 천천히 멈춰!',solve:'우회하거나, 암초 사이를 통과하거나, 주변부터 살펴볼 수 있어.'}[command];
+    if(stage==='map')return{hint:'다음 장애물은 지도에 표시돼 있어!',plan:'조이스틱을 오른쪽으로 밀면 앞으로 가. 위아래로 밀면 방향을 틀고, 레버를 올리면 빨라져. 키보드는 WASD나 방향키를 써도 돼!',solve:`다음 구역은 ${nextCheckpoint(state).label}입니다. 항로를 따라가 보세요.`}[command];
     return '도움이 필요한 항구, 갈림길, 지도, 퍼즐에서 다시 불러 주세요.';
 }
 const helpLabels={hint:'작은 힌트를 줘!',locate:'암호 1개 위치 알려줘!',plan:'계획 세워줘!',solve:'답을 알려줘!',infer:'힌트 추론해줘!'};
@@ -1020,7 +1044,7 @@ window.addEventListener('keydown',e=>{
     if(state.stage==='reef'&&state.reef?.phase==='survey'){
         const direction=keyMap[e.key.toLowerCase()];if(!direction)return;
         e.preventDefault();if(e.repeat)return;
-        if(playReefNote(state,direction)==='hit')playSurveyBeep(music.settings,state.reef.rhythm.hits-1);
+        pressSurvey(direction);
         save();drawMap();return;
     }
 
@@ -1039,7 +1063,7 @@ for(const b of root.querySelectorAll('[data-move]')){
     const pressDirection=()=>{
         const dir=b.dataset.move;
         if(state.stage==='reef'&&state.reef?.phase==='survey'){
-            if(playReefNote(state,dir)==='hit')playSurveyBeep(music.settings,state.reef.rhythm.hits-1);
+            pressSurvey(dir);
             save();drawMap();
         }else keys.add(dir);
     };
@@ -1070,6 +1094,11 @@ function frame(time){
                 }
             }
             const mx=state.player.x-before.x,my=state.player.y-before.y;
+            // One footstep per stride, in time with the walking frames (a stride every 0.35s).
+            if(mx||my){
+                const stride=Math.floor(animationTime/.35);
+                if(stride!==harborStride){harborStride=stride;playHarborStep(harborSurface(state.player.x,state.harborRoom),music.effectSettings);}
+            }else harborStride=null;
             if(state.tinySearch)advanceTinySearch(dt);
             else if(harborFollower)followHarborPlayer(harborFollower,state.player,mx,my,dt);
             positionForest(mx,my);
@@ -1134,10 +1163,17 @@ function frame(time){
                 // The last stretch to the island after the farewell eases to a stop too.
                 const arrive=state.sailingToIsland?explorationRoute(state.completedPaths).total-ISLAND_LANDING:null;
                 const left=islandStop!==null?islandStop-state.mapDistance:arrive!==null?arrive-state.mapDistance:Infinity;
-                const ease=left>ISLAND_EASE?1:left>.5?Math.max(.3,left/ISLAND_EASE):0;
-                const landing=arrive!==null&&left<=ISLAND_EASE;
-                const jx=autoSail?ease:landing?ease:blocked?0:dx||stick.x,jy=autoSail||landing?0:blocked?0:dy||stick.y;
                 if(autoSail){helm.gear=1;helm.lateral=0;}
+                const ease=approachThrust(left,helm.gear);
+                const landing=arrive!==null&&ease<1;
+                const steerX=blocked?0:dx||stick.x;let jx=autoSail?ease:steerX;
+                // Landing: the player sails in; the brake only ever caps their speed. Once
+                // they push forward inside the zone the ship carries on by itself, never
+                // faster than it was going, and glides to a stop even if they let go.
+                if(!landing)landingThrust=null;
+                else if(landingThrust!==null)jx=landingThrust=Math.min(landingThrust,ease);
+                else if(steerX>0)jx=landingThrust=Math.min(steerX,ease);
+                const jy=autoSail||landing?0:blocked?0:dy||stick.y;
                 helm.thrust=jx;helmPanel?.setStick(jx,jy);
                 const hit=updateHelm(helm,state,jy,dt),speed=helmSpeed(helm);
                 if(!isCelebrating(mapMotion)&&speed)advanceMap(state,Math.sign(speed),dt*Math.abs(speed),mapMotion?.width??800);
@@ -1185,7 +1221,7 @@ function frame(time){
                 keys.clear();if(mapMotion)mapMotion.cameraX=reefReturnCameraX(state,mapMotion.width);save();render();afterStorm();
             }else drawMap(dt);
             // Count-in, beat and miss/clear cues follow the 해류 타기 clock.
-            if(state.stage==='reef'&&state.reef?.phase==='survey'&&!document.hidden)syncSurveyBeat(state.reef.rhythm,music.settings);
+            if(state.stage==='reef'&&state.reef?.phase==='survey'&&!document.hidden)syncSurveyBeat(state.reef.rhythm,music.effectSettings);
         }
         else if(isPuzzleOpen(state))drawMap(dt);
         if(saveElapsed>0.5){saveElapsed=0;save();}

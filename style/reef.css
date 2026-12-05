@@ -45,11 +45,6 @@
     #Road .road-reef-feedback { height:17px; font-size:12px; line-height:17px; }
     #Road .road-reef-back { translate:8px 0; }
 }
-@media(pointer:coarse) {
-    /* The current-riding rhythm still needs arrows on touch; sit above the sound button. */
-    #Road[data-stage="reef"]:is([data-reef-phase="choice"],[data-reef-phase="survey"]) .road-controls { display:flex; bottom:calc(76px + env(safe-area-inset-bottom)); }
-    #Road[data-stage="reef"] #road-interact { display:none; }
-}
 @media(prefers-reduced-motion:reduce) { #Road .road-reef-target,#Road .road-reef-rhythm::before,#Road .road-reef-rhythm::after { animation:none!important; transition:none; } }
 
 /* Touch rhythm keys: square pixel caps, with one hit per press. */
@@ -67,9 +62,6 @@
 }
 #Road .road-reef-panel .road-reef-pad-key:is(:active,.is-pressed) { translate:0 3px; background:#9cc6c8; box-shadow:inset 2px 2px #6e9ea7,0 1px #284955; }
 #Road .road-reef-panel .road-reef-back { bottom:10px; min-height:48px; }
-@media(pointer:coarse) {
-    #Road[data-stage="reef"][data-reef-phase="survey"] .road-controls { display:none; }
-}
 @media(max-width:600px) {
     #Road .road-reef-pad { grid-template-columns:repeat(3,minmax(48px,60px)); gap:5px 7px; margin:8px 40px 6px 0; }
     #Road .road-reef-panel .road-reef-pad-key { min-width:44px; min-height:48px; font-size:24px; }
