@@ -40,8 +40,20 @@ export function finishVoyageBattle(state,result) {
     if(!state.compassVoyage||!['victory','escape','defeat'].includes(result)||state.voyageResult)return false;
     state.voyageResult=result;state.stage='map';
     if(!state.completed.includes('battle'))state.completed.push('battle');
-    const route=explorationRoute(state.completedPaths),ship=sampleExploration(route,state.mapDistance); const last=state.completedPaths.at(-1),end={x:ship.x+2000,y:ship.y};
+    // A long runway: the ship sails on by itself through the battle-result talk,
+    // and bringIslandNear() places the island once the talk is over.
+    const route=explorationRoute(state.completedPaths),ship=sampleExploration(route,state.mapDistance); const last=state.completedPaths.at(-1),end={x:ship.x+2600,y:ship.y};
     state.completedPaths=state.completedPaths.map((p,i)=>i===4?{...p,points:[...p.points.filter(([x])=>x<ship.x),[ship.x,ship.y],[end.x,end.y]],end,label:'별섬'}:p);
     state.events.push({type:'voyage-battle-result',result});
+    return true;
+}
+// The star island is set a given distance ahead of the ship, wherever the
+// automatic sail after the battle has reached; the ship then glides up to it.
+export const ISLAND_AHEAD=400;
+export function bringIslandNear(state,ahead=ISLAND_AHEAD){
+    if(!state.voyageResult)return false;
+    const route=explorationRoute(state.completedPaths),ship=sampleExploration(route,state.mapDistance),end={x:ship.x+ahead,y:ship.y};
+    const last=state.completedPaths.length-1;
+    state.completedPaths=state.completedPaths.map((p,i)=>i===last?{...p,points:[...p.points.filter(([x])=>x<ship.x),[ship.x,ship.y],[end.x,end.y]],end}:p);
     return true;
 }

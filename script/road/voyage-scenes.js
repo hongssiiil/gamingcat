@@ -56,7 +56,7 @@ export function volleyRocks(t){
 // Speech shown as bubbles over the ship on the way to the storm.
 export const STORM_BUBBLES=[
     {who:'플레이어',text:'티니, 아까부터 조용하네. 괜찮아?',from:0,to:3.9},
-    {who:'티니',text:'조금 쉬면 나아질 것 같아. 그런데 배 안으로 물이 들어오고 있어.',from:3.9,to:8.6},
+    {who:'티니',text:'몸이 조금 안 좋네. 잠시만, 배에 물도 들어오고 있어!',from:3.9,to:8.6},
 ];
 export const BUBBLE_SECONDS=8.6;
 

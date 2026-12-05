@@ -1,28 +1,46 @@
-export const SURVEY_NOTES=['up','right','down','right','up'];
+// Seven notes per round. Each new round draws its own random directions; this
+// fixed phrase is only the fallback for saves made before notes were random.
+export const SURVEY_NOTES=['up','right','down','left','up','up','right'];
+export const SURVEY_STEPS=SURVEY_NOTES.length;
 export const NOTE_SYMBOLS={up:'↑',right:'→',down:'↓',left:'←'};
+const DIRECTIONS=Object.keys(NOTE_SYMBOLS);
+// Random directions with no three of the same in a row and at least three kinds.
+export function randomSurveyNotes(random=Math.random){
+    for(;;){
+        const notes=[];
+        while(notes.length<SURVEY_STEPS){
+            const next=DIRECTIONS[Math.floor(random()*DIRECTIONS.length)%DIRECTIONS.length];
+            if(notes.length>=2&&notes.at(-1)===next&&notes.at(-2)===next)continue;
+            notes.push(next);
+        }
+        if(new Set(notes).size>=3)return notes;
+    }
+}
+const validNotes=notes=>Array.isArray(notes)&&notes.length===SURVEY_STEPS&&notes.every(n=>DIRECTIONS.includes(n));
+export const surveyNotes=rhythm=>validNotes(rhythm?.notes)?rhythm.notes:SURVEY_NOTES;
 export const RHYTHM_LEAD_IN=2.6;
 export const RHYTHM_INTERVAL=.75;
 export const RHYTHM_WINDOW=.18;
 // Presses this far before the next note are stray taps and are ignored,
 // as in most rhythm games; nearer than this, a press must be on time.
 export const RHYTHM_EARLY_IGNORE=.4;
-// Notes sit on a beat grid (in beats after the first note). The pickup on
-// 2.5 gives the phrase a real rhythm instead of an even metronome.
-export const SURVEY_BEATS=[0,1,2,2.5,3];
+// Notes sit on a beat grid (in beats after the first note). Off-beat pickups on
+// 1.5 and 3.5 give the phrase a real rhythm instead of an even metronome.
+export const SURVEY_BEATS=[0,1,1.5,2,3,3.5,4];
 export const noteTime=index=>RHYTHM_LEAD_IN+(SURVEY_BEATS[index]??SURVEY_BEATS.at(-1)+index-SURVEY_BEATS.length+1)*RHYTHM_INTERVAL;
 // Timing grades, by distance from the note in seconds.
 export const RHYTHM_GRADES=[['perfect',.06],['great',.12],['good',RHYTHM_WINDOW]];
-export const createSurveyRhythm=()=>({elapsed:0,hits:0,reveal:0,status:'playing',wait:0,flash:0,attempt:1,combo:0,grade:null});
+export const createSurveyRhythm=(notes=randomSurveyNotes())=>({elapsed:0,hits:0,reveal:0,status:'playing',wait:0,flash:0,attempt:1,combo:0,grade:null,notes:[...notes]});
 
 function miss(rhythm){rhythm.status='retry';rhythm.wait=1;rhythm.flash=0;rhythm.combo=0;rhythm.grade=null;return 'miss';}
 export function pressSurveyNote(rhythm,direction){
     if(!rhythm||rhythm.status!=='playing'||!Object.hasOwn(NOTE_SYMBOLS,direction))return null;
     const delta=rhythm.elapsed-noteTime(rhythm.hits);
     if(delta<-RHYTHM_EARLY_IGNORE-1e-9)return 'early';
-    if(direction!==SURVEY_NOTES[rhythm.hits]||Math.abs(delta)>RHYTHM_WINDOW+1e-9)return miss(rhythm);
+    if(direction!==surveyNotes(rhythm)[rhythm.hits]||Math.abs(delta)>RHYTHM_WINDOW+1e-9)return miss(rhythm);
     rhythm.grade=RHYTHM_GRADES.find(([,limit])=>Math.abs(delta)<=limit+1e-9)[0];
     rhythm.hits++;rhythm.combo=(rhythm.combo??0)+1;rhythm.flash=.3;
-    if(rhythm.hits===SURVEY_NOTES.length){rhythm.status='clear';rhythm.wait=.8;}
+    if(rhythm.hits===SURVEY_STEPS){rhythm.status='clear';rhythm.wait=.8;}
     return 'hit';
 }
 export function advanceSurveyRhythm(rhythm,dt){
@@ -32,10 +50,11 @@ export function advanceSurveyRhythm(rhythm,dt){
     rhythm.reveal+=(target-rhythm.reveal)*(1-Math.exp(-12*dt));
     if(rhythm.status==='clear'){
         rhythm.wait=Math.max(0,rhythm.wait-dt);
-        if(rhythm.wait<1e-9){rhythm.reveal=5;return true;}
+        if(rhythm.wait<1e-9){rhythm.reveal=SURVEY_STEPS;return true;}
     }else if(rhythm.status==='retry'){
         rhythm.wait=Math.max(0,rhythm.wait-dt);
-        if(rhythm.wait<1e-9){const attempt=rhythm.attempt+1;Object.assign(rhythm,createSurveyRhythm(),{attempt});}
+        // A retry replays the same notes, so the pattern can be learned.
+        if(rhythm.wait<1e-9){const attempt=rhythm.attempt+1;Object.assign(rhythm,createSurveyRhythm(surveyNotes(rhythm)),{attempt});}
     }else{
         rhythm.elapsed+=dt;
         if(rhythm.elapsed>noteTime(rhythm.hits)+RHYTHM_WINDOW)miss(rhythm);
@@ -44,16 +63,17 @@ export function advanceSurveyRhythm(rhythm,dt){
 }
 export function restoreSurveyRhythm(value){
     if(!value||!['playing','retry','clear'].includes(value.status)||
-        !Number.isInteger(value.hits)||value.hits<0||value.hits>5||
-        !Number.isFinite(value.elapsed)||value.elapsed<0||value.elapsed>7||
+        !Number.isInteger(value.hits)||value.hits<0||value.hits>SURVEY_STEPS||
+        !Number.isFinite(value.elapsed)||value.elapsed<0||value.elapsed>noteTime(SURVEY_STEPS-1)+1||
         !Number.isFinite(value.wait)||value.wait<0||value.wait>1||
-        (value.status==='clear')!==(value.hits===5)||
+        (value.status==='clear')!==(value.hits===SURVEY_STEPS)||
         (value.status==='playing'&&value.elapsed>noteTime(value.hits)+RHYTHM_WINDOW))return createSurveyRhythm();
-    return {...value,reveal:Number.isFinite(value.reveal)?Math.max(0,Math.min(5,value.reveal)):value.hits,
+    return {...value,reveal:Number.isFinite(value.reveal)?Math.max(0,Math.min(SURVEY_STEPS,value.reveal)):value.hits,
         flash:Number.isFinite(value.flash)?Math.max(0,Math.min(.3,value.flash)):0,
         attempt:Number.isInteger(value.attempt)&&value.attempt>0?value.attempt:1,
         combo:Number.isInteger(value.combo)&&value.combo>=0&&value.combo<=value.hits?value.combo:value.hits,
-        grade:RHYTHM_GRADES.some(([name])=>name===value.grade)?value.grade:null};
+        grade:RHYTHM_GRADES.some(([name])=>name===value.grade)?value.grade:null,
+        notes:[...surveyNotes(value)]};
 }
 
 // ---- Sound: a short count-in, a soft beat under the notes, a melody that
@@ -75,8 +95,8 @@ function tone(ctx,settings,{freq,to=freq,type='sine',start=0,length=.12,level=.1
     oscillator.connect(gain);gain.connect(ctx.destination);oscillator.start(now);oscillator.stop(now+length);
     oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
 }
-// C major pentatonic phrase: hitting all five notes plays a little tune.
-const MELODY=[523.25,659.25,783.99,880,1046.5];
+// C major phrase: hitting all seven notes plays a little rising tune.
+const MELODY=[523.25,587.33,659.25,783.99,880,1046.5,1174.66];
 export function playSurveyBeep(settings={volume:.5,muted:false},step=0){
     try{
         const ctx=audio(settings);if(!ctx)return;

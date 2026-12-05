@@ -77,7 +77,9 @@
 #Road .road-clue-digit { align-self:center; display:grid; place-items:center; width:36px; height:36px; border:2px solid #ad4335; border-radius:50%; color:#8c3127; font-size:24px; }
 @media(max-height:540px){#Road .road-help-actions { gap:6px; padding:8px; } #Road .road-help-choice { min-height:40px; padding:4px; }}
 @media(max-width:420px){#Road .road-chat-header { padding:12px; } #Road .road-help-actions { gap:8px; padding:12px; } #Road .road-help-choice { min-height:72px; padding:7px; grid-template-columns:20px minmax(0,1fr); font-size:13px; } #Road .road-chat-log { padding:16px; } #Road .road-choice-icon { font-size:19px; }}
-#Road .harbor-viewport { background:#000; }
+/* Only the player-following camera moves the dock: clip instead of hidden, so the
+   browser cannot scroll the viewport itself when a crate or barrel takes focus. */
+#Road .harbor-viewport { background:#000; overflow:clip; }
 #Road .harbor-toast {
     position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:2100;
     max-width:calc(100% - 40px); padding:14px 24px; pointer-events:none;

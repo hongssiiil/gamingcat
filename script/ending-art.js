@@ -58,7 +58,34 @@ const particles=skyParticles();
 const CAT=['000010000001000000000000','000111000011100000000000','000111111111100000000000','000111111111100000000000','000111111111100000000000','000011111111000000000000','000001111110000000000000','000011111111000000000000','000111111111100000000000','001111111111110000000000','001111111111110000000110','001111111111110000001110','001111111111110000011100','001111111111111111111000','000111111111111111100000','000011111111111110000000'];
 const COMPASS=['00000000100000000','00000000100000000','00000001110000000','00000001110000000','00000011111000000','00000011111000000','00000111111100000','00011111011111000','11111110001111111','00011111011111000','00000111111100000','00000011111000000','00000011111000000','00000001110000000','00000001110000000','00000000100000000','00000000100000000'];
 const TRAVELER=['00000001110000000','00000011111000000','00000111111100000','00000110011100000','00000111111100000','00000011111000100','00000111111000100','00001111111100100','00011111111111100','00011111111100100','00111111111100100','00111111111100100','00000111111000100','00000110011000100','00001100001100100','00001100001100100','00011100001110100'];
-export const WATERMARKS=Object.freeze({cat:CAT,compass:COMPASS,traveler:TRAVELER});
+// Voyage endings, one per constellation name, drawn in the same faint single
+// colour: a lone sail, two sails side by side, a cat holding up a lantern, and
+// a curled cat cradling a small hooded traveller.
+// The traveller's sailboat: pennant, crow's nest, a jib and a paneled main sail,
+// a hooded figure at the stern, portholes along the hull and a bowsprit.
+const BIG_BOAT=[
+    '..............11..............','.............1111.............','.............1................','............111...............',
+    '.............1.11.............','.............1.1111...........','..........1..1.111111.........','.........11..1.1111111........',
+    '........111..1........1.......','.......1111..1.11111111.......','......11111..1.111111111......','.....111111..1.111111111......',
+    '.....111111..1........1.......','..1.1111111..1.11111111.......','.111.........1.1111111.......1','.111.........1..............1.',
+    '1111111111111111111111111111..','.1111.1111.1111.1111.11111....','..1111111111111111111111......','....11111111111111111111......',
+];
+// Tini's smaller boat, with her ears and tail on deck.
+const SMALL_BOAT=[
+    '..........11..........','.........111..........','.........1............','........111...........',
+    '.........1.11.........','.......1.1.1111.......','......11.1.11111......','.....111.1.....1......',
+    '....1111.1.111111.....','....1111.1.11111.....1','.1.1.....1..........1.','.111.....1.........1..',
+    '1111111111111111111...','.11.111.111.111.111...','..11111111111111111...','....111111111111......',
+];
+const LONE_SAIL=BIG_BOAT.map(r=>r.replace(/\./g,'0'));
+// Two boats side by side; Tini's rides a little lower.
+const TWIN_SAIL=BIG_BOAT.map((row,y)=>(row+'..'+(SMALL_BOAT[y-4]??'.'.repeat(22))).replace(/\./g,'0'));
+// The sitting cat from CAT, with a paw held out and a lantern hanging from it.
+const LANTERN=['0000000','0000000','0000000','0000000','0000000','0000000','0000000','0000000','0001111','0001000','0011100','0111110','0101010','0111110','0101010','0011100'];
+const LANTERN_CAT=CAT.map((row,i)=>LANTERN[i]+(i===8?'111'+row.slice(3):row));
+const CRADLE_CAT=['000110000110000000000000','001111001111000000000000','001111111111000000000000','011111111111100000000000','011111111111111111110000','011111111111111111111100','001111111100000001111110','000111111000111000011111','000011110001111100001111','000011100011111110001111','000011100011111110001111','000011100001111100001111','000011110000000000011111','000001111111111111111110','000000111111111111111100'];
+export const WATERMARKS=Object.freeze({cat:CAT,compass:COMPASS,traveler:TRAVELER,loneSail:LONE_SAIL,twinSail:TWIN_SAIL,lanternCat:LANTERN_CAT,cradleCat:CRADLE_CAT});
+const VOYAGE_ART=new Set(['loneSail','twinSail','lanternCat','cradleCat']);
 const meteorRandom=random(7301);
 export const METEOR_GAPS=Object.freeze(Array.from({length:64},()=>2000+Math.floor(meteorRandom()*2001)));
 const meteors=METEOR_GAPS.map(()=>({duration:2200+meteorRandom()*1000,x:.05+meteorRandom()*.62,y:.02+meteorRandom()*.22,dx:.18+meteorRandom()*.18,dy:.12+meteorRandom()*.16,length:10+Math.floor(meteorRandom()*15),alpha:.3+meteorRandom()*.35}));
@@ -97,8 +124,19 @@ export function drawNightDetails(ctx,width,height,coords,time=0,still=false,them
     }
     const cx=coords.reduce((sum,p)=>sum+p.x,0)/coords.length,cy=coords.reduce((sum,p)=>sum+p.y,0)/coords.length;
     const span=Math.max(...coords.map(p=>p.x))-Math.min(...coords.map(p=>p.x));
-    const unit=Math.max(3,Math.min(8,Math.round(span/75)));
-    ctx.globalAlpha=.055;glyph(ctx,WATERMARKS[theme]||WATERMARKS.traveler,cx,cy,unit,'#9aabdc');
+    const art=WATERMARKS[theme]||WATERMARKS.traveler;
+    if(VOYAGE_ART.has(theme)){
+        // Voyage pictures fill the area behind the stars, like a figure the
+        // constellation is traced over; a half-step offset pass softens the edges.
+        const rise=Math.max(...coords.map(p=>p.y))-Math.min(...coords.map(p=>p.y));
+        const big=Math.max(4,Math.min(16,Math.round(Math.min(span*1.05/art[0].length,(rise+120)/art.length))));
+        const soft=Math.max(2,Math.round(big/4)*2)/2;
+        ctx.globalAlpha=.022;for(const [dx,dy] of [[-soft,0],[soft,0],[0,-soft],[0,soft]])glyph(ctx,art,cx+dx,cy+dy,big,'#9aabdc');
+        ctx.globalAlpha=.05;glyph(ctx,art,cx,cy,big,'#9aabdc');
+    }else{
+        const unit=Math.max(3,Math.min(8,Math.round(span/75)));
+        ctx.globalAlpha=.055;glyph(ctx,art,cx,cy,unit,'#9aabdc');
+    }
     if(!still&&meteorDensity>0){
         const count=meteorDensity>1?meteorDensity:1;
         for(const {meteor,lane} of meteorTracksAt(time,count)){

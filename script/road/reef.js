@@ -1,5 +1,5 @@
 import { explorationRoute, sampleExploration, mapEncounter, explorationScale, cameraTarget, advanceRouteDistance, SAILING_SPEED, ENCOUNTER_DISTANCE } from './exploration.js';
-import {createSurveyRhythm,advanceSurveyRhythm,pressSurveyNote,restoreSurveyRhythm} from './reef-rhythm.js';
+import {createSurveyRhythm,advanceSurveyRhythm,pressSurveyNote,restoreSurveyRhythm,SURVEY_STEPS} from './reef-rhythm.js';
 
 export const REEF_CHOICES = {
     north: { label:'북쪽 우회', reply:'알겠어. 돌아가는 데 시간이 더 걸리지만, 새 항로로 표시할게.' },
@@ -19,7 +19,7 @@ const STORM_RECOMMENDATIONS = {
     discovery:'폭풍우 가장자리의 해류를 타면 숨겨진 물길을 찾을 수 있을 거야.'
 };
 export const reefRecommendation=state=>{
-    if(state.compassVoyage)return reefNodeId(state)===3?{choice:'channel',text:'파도가 잠깐씩 잦아드는 틈이 보여. 나는 그쪽으로 돌파하는 게 좋겠어.'}:{choice:'north',text:'나는 우회를 권할게. 바깥 물길은 지난 기록에서 확인할 수 있어.'};
+    if(state.compassVoyage)return reefNodeId(state)===3?{choice:'channel',text:'파도가 잠잠해지는 틈이 보여. 그쪽으로 돌파해보자.'}:{choice:'north',text:'우회 물길이 과거 기록에서 확인했어. 시간이 걸리고 지루하겠지만, 이 길이 좋아보여.'};
     const criterion=REEF_RECOMMENDATIONS[state.voyageCriterion]?state.voyageCriterion:'safety';
     const recommendation=REEF_RECOMMENDATIONS[criterion];
     return reefNodeId(state)===3?{...recommendation,text:STORM_RECOMMENDATIONS[criterion]}:recommendation;
@@ -40,7 +40,7 @@ export const REEF_ROCKS=[[-27,-32,19,27],[3,-45,23,31],[-2,53,24,25],[40,48,16,2
 export const reefNodeId=state=>state.reef?.nodeId===3?3:1;
 export const reefKind=state=>reefNodeId(state)===3?'climb':'pond';
 export const reefTitle=state=>reefNodeId(state)===3?'폭풍우':'암초 해협';
-export const reefChoiceLabel=(state,choice)=>state.compassVoyage?(reefNodeId(state)===3?{north:'정박',channel:'돌파',survey:'해류'}:{north:'우회',channel:'통과',survey:'해류'})[choice]:(reefNodeId(state)===3&&STORM_LABELS[choice])||REEF_CHOICES[choice]?.label;
+export const reefChoiceLabel=(state,choice)=>state.compassVoyage?(reefNodeId(state)===3?{north:'정박',channel:'돌파 퍼즐',survey:'해류 타기'}:{north:'우회',channel:'암초 퍼즐',survey:'해류 타기'})[choice]:(reefNodeId(state)===3&&STORM_LABELS[choice])||REEF_CHOICES[choice]?.label;
 const markerIndices={north:2,channel:1,survey:2};
 const phases=['zoom','choice','survey','channel','sailing','zoomOut','complete'];
 const initialReef=()=>({phase:'choice',choice:null,progress:0,inspected:[],surveySolved:false});
@@ -269,14 +269,14 @@ export function advanceReef(state,dt,width=800){
         }else if(status==='retry')rhythm.reveal=0;
         else{
             const path=measuredPath(reef.surveyPath),total=path.at(-1).distance,camera=reefCamera(state,width,0,1);
-            const travelled=advanceRouteDistance(path,before/5*total,SAILING_SPEED*dt,camera.sx,camera.sy);
-            rhythm.reveal=Math.min(rhythm.hits,travelled/total*5);
+            const travelled=advanceRouteDistance(path,before/SURVEY_STEPS*total,SAILING_SPEED*dt,camera.sx,camera.sy);
+            rhythm.reveal=Math.min(rhythm.hits,travelled/total*SURVEY_STEPS);
         }
-        reef.boat=sampleReefPath(reef.surveyPath,rhythm.reveal/5);
-        if(cleared&&rhythm.reveal>=5-1e-8){
-            rhythm.reveal=5;reef.surveySolved=true;reef.phase='zoomOut';reef.progress=1;reef.zoomProgress=1;
+        reef.boat=sampleReefPath(reef.surveyPath,rhythm.reveal/SURVEY_STEPS);
+        if(cleared&&rhythm.reveal>=SURVEY_STEPS-1e-8){
+            rhythm.reveal=SURVEY_STEPS;reef.surveySolved=true;reef.phase='zoomOut';reef.progress=1;reef.zoomProgress=1;
             reef.boat=sampleReefPath(reef.surveyPath,1);
-            state.events.push({type:'reef-survey-complete',nodeId:reefNodeId(state),notes:5,attempts:rhythm.attempt});
+            state.events.push({type:'reef-survey-complete',nodeId:reefNodeId(state),notes:SURVEY_STEPS,attempts:rhythm.attempt});
         }
         return false;
     }

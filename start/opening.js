@@ -45,7 +45,7 @@ const lines=[
  {
   "speaker": "티니",
   "portrait": "cat/cat_front.png",
-  "text": "아직은 모르지. 어디서 멈추고, 어느 쪽으로 돌아갈지에 따라 달라질 테니까."
+  "text": "아직은 모르지. 너가 어디서 멈추고, 어디로 돌아갈지에 따라 달라질 테니까."
  },
  {
   "speaker": "플레이어",
@@ -55,7 +55,7 @@ const lines=[
  {
   "speaker": "티니",
   "portrait": "cat/cat_front.png",
-  "text": "내가 함께 갈게. 혼자 나가는 바다는 아니니까."
+  "text": "내가 함께 갈게. 혼자하는 항해는 아닐거야."
  },
  {
   "speaker": "플레이어",

@@ -1,24 +1,51 @@
 // 16-bit style star sprites, rasterised on a tiny grid so every edge is a
 // hard pixel. Each sprite is a two-frame strip (rest, twinkle) that CSS steps
 // through; no smoothing or blur anywhere.
+// A regular n-pointed star (outer radius .5) for the shapes not drawn by hand.
+const pointed=(n,inner,turn=-Math.PI/2)=>Array.from({length:n*2},(_,i)=>{const r=i%2?inner:.5,a=turn+i*Math.PI/n;return [.5+Math.cos(a)*r,.5+Math.sin(a)*r];});
 const SHAPES={
     four:[[.5,0],[.6,.4],[1,.5],[.6,.6],[.5,1],[.4,.6],[0,.5],[.4,.4]],
     five:[[.5,0],[.62,.36],[1,.37],[.69,.59],[.8,.97],[.5,.75],[.2,.97],[.31,.59],[0,.37],[.38,.36]],
     six:[[.5,0],[.63,.27],[.94,.25],[.76,.5],[.94,.75],[.63,.73],[.5,1],[.37,.73],[.06,.75],[.24,.5],[.06,.25],[.37,.27]],
     eight:[[.5,0],[.6,.3],[.86,.14],[.7,.4],[1,.5],[.7,.6],[.86,.86],[.6,.7],[.5,1],[.4,.7],[.14,.86],[.3,.6],[0,.5],[.3,.4],[.14,.14],[.4,.3]],
+    seven:pointed(7,.24),
+    // a glint: four long rays with short ones between
+    glint:Array.from({length:16},(_,i)=>{const r=[.5,.13,.3,.13][i%4],a=-Math.PI/2+i*Math.PI/8;return [.5+Math.cos(a)*r,.5+Math.sin(a)*r];}),
+    // the six-point star turned to lie on its side
+    sixturn:pointed(6,.27,0),
+    // the four-point star turned 45 degrees
+    xstar:pointed(4,.15,-Math.PI/4),
+    // a round sun of twelve short rays
+    burst:pointed(12,.34),
 };
-// outline, shade, body, light, core, glow — muted night-sky tones.
+// outline, shade, body, light, core, glow — muted night-sky tones. Every choice
+// star has its own shape-and-colour pair; the three on one compass never share a shape.
 export const STAR_PALETTES={
     blaze:{shape:'eight',colors:['#2e1408','#93452a','#d1784a','#e8b07a','#f6e2c2'],glow:'#e0905c'},
     hearth:{shape:'five',colors:['#2e2210','#8e6a2e','#cfa75a','#e6cd8e','#f7ecd0'],glow:'#e3c27a'},
     wind:{shape:'four',colors:['#10232e','#3a7590','#6eaec4','#a9d4e0','#eef7fa'],glow:'#8cc6d8'},
-    thread:{shape:'four',colors:['#2c2814','#8a7c44','#c3b273','#e0d4a2','#f7f2dc'],glow:'#d8c98e'},
+    thread:{shape:'glint',colors:['#2c2814','#8a7c44','#c3b273','#e0d4a2','#f7f2dc'],glow:'#d8c98e'},
     tide:{shape:'six',colors:['#11282a','#3d7466','#6ea898','#a8d0c2','#eef7f2'],glow:'#88c2b0'},
-    current:{shape:'six',colors:['#101c34','#35558c','#6585bf','#a4bde0','#eef3fa'],glow:'#7f9fd6'},
+    current:{shape:'seven',colors:['#101c34','#35558c','#6585bf','#a4bde0','#eef3fa'],glow:'#7f9fd6'},
     kin:{shape:'five',colors:['#2e161a','#8c4c56','#c48585','#e0b7a8','#f8ebe4'],glow:'#d69a94'},
     sprout:{shape:'six',colors:['#162812','#4c7a3a','#86b26a','#bcd7a0','#f2f8ea'],glow:'#9cc684'},
+    ash:{shape:'xstar',colors:['#181a22','#4a4f60','#7a7f93','#adb1c2','#eceef4'],glow:'#9196ab'},
+    lantern:{shape:'burst',colors:['#2a1a0a','#86592a','#c08a48','#e2bd84','#f8ead0'],glow:'#d6a464'},
+    ember:{shape:'xstar',colors:['#2c0e10','#8a3434','#c4625a','#e29a8a','#f8e2da'],glow:'#d27a6e'},
+    moon:{shape:'sixturn',colors:['#22221a','#76745a','#b4b08c','#dcd8b8','#fbf9ec'],glow:'#c8c4a0'},
     shift:{shape:'eight',colors:['#1e1634','#5a4890','#8c7cc2','#c0b4e0','#f5f2fb'],glow:'#a597d6'},
     mist:{shape:'four',colors:['#1a2128','#56636e','#8796a2','#bac5ce','#eef2f5'],glow:'#a2b2be'},
+};
+// Each compass star name gets a light that matches its mood; shapes and motion
+// differ as well as colour, so the stars stay distinct without relying on hue.
+// One theme per name, so no two choices ever look alike (해류 타기 is the same
+// choice on both the reef and the storm, so it keeps one star).
+export const STAR_THEMES={
+    개척:'blaze',정착:'hearth',자유:'wind',
+    '암초 퍼즐':'thread',우회:'tide','해류 타기':'current',
+    동행:'kin',나눔:'sprout',무시:'ash',
+    정박:'lantern','돌파 퍼즐':'ember',
+    같아:'moon',달라졌어:'shift','아직 모르겠어':'mist',
 };
 const GRID=15,PAD=2,SIZE=GRID+PAD*2,HALO=7,FULL=SIZE+HALO*2;
 function inside(poly,x,y){

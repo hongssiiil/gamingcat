@@ -195,6 +195,22 @@
     pointer-events:none;
 }
 #Road.road-forest-scene .road-header>div:first-child { display:none; }
+/* "다시 시작" stays above the tutorial's dimmed layer so it reads as usable. */
+#Road:has(.harbor-guide) .road-header { z-index:2450; }
+/* The restart question opens over everything as its own parchment window. */
+.road-restart-dialog { max-width:min(420px,calc(100vw - 32px)); padding:18px 22px; border:22px solid transparent; border-image:url('../images/road/Dialogue_UI.png') 80 110 fill / 22px / 0 stretch; background:#e5cda6; background-clip:padding-box; color:#392c20; font-family:var(--game-font-body); text-align:center; image-rendering:pixelated; }
+.road-restart-dialog::backdrop { background:#050c10b3; }
+.road-restart-dialog h2 { margin:0 0 10px; font:20px var(--game-font-emphasis,var(--game-font-body)); color:#38291c; }
+.road-restart-dialog p { margin:0 0 18px; font-size:16px; line-height:1.6; word-break:keep-all; }
+.road-restart-actions { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+.road-restart-actions button {
+    min-height:44px; padding:10px 18px; border:3px solid #463622; border-radius:0; background:#735b3b; color:#f0dfb7; font:16px var(--game-font-body); cursor:pointer;
+    box-shadow:inset 2px 2px #b79a64,inset -2px -2px #51402a,0 3px 0 #2c251c;
+    clip-path:polygon(3px 0,calc(100% - 3px) 0,calc(100% - 3px) 3px,100% 3px,100% calc(100% - 3px),calc(100% - 3px) calc(100% - 3px),calc(100% - 3px) 100%,3px 100%,3px calc(100% - 3px),0 calc(100% - 3px),0 3px,3px 3px);
+}
+.road-restart-actions button:hover { background:#876d47; color:#fff0ca; }
+.road-restart-actions button:active { translate:0 2px; box-shadow:inset 2px 2px #493a28,inset -2px -2px #a38758; }
+.road-restart-actions button:focus-visible { outline:none; border-color:#f0d28f; }
 #Road.road-forest-scene .road-resources { gap:12px; pointer-events:auto; }
 #Road.road-forest-scene #road-token {
     padding:12px 14px;

@@ -30,7 +30,8 @@ test('every constellation name selects its matching distinct watermark',()=>{
         [[{accepted:false}],'compass','자신의 길을 낸 나침반자리'],
         [[{accepted:false},{accepted:true}],'traveler','숲을 건넌 여행자자리'],
     ]){assert.equal(constellationTheme(records),key);assert.equal(constellationName(records),title);}
-    assert.equal(new Set(Object.values(WATERMARKS).map(JSON.stringify)).size,3);
+    // Three forest-ending pictures plus four voyage pictures, all different.
+    assert.equal(new Set(Object.values(WATERMARKS).map(JSON.stringify)).size,7);
 });
 test('meteors vary at two to four second intervals and last roughly two to three seconds',()=>{
     assert(new Set(METEOR_GAPS).size>20);assert(METEOR_GAPS.every(gap=>gap>=2000&&gap<=4000));
