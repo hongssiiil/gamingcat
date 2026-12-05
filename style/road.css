@@ -305,6 +305,10 @@ body:has(#Road.screen-active) .screen-navigation button:focus-visible { outline:
 #Road.road-forest-scene .road-help { left:auto; right:24px; bottom:20px; z-index:20; }
 #Road .road-controls { right:auto; left:24px; }
 #Road.road-chat-open .road-controls { visibility:hidden; }
+/* Touch and narrow screens move by tapping the map, so the arrow/E pad is hidden. */
+@media(pointer:coarse),(max-width:1024px) {
+    #Road .road-controls { display:none; }
+}
 #Road .road-chat-panel {
     position:absolute;
     right:24px;
