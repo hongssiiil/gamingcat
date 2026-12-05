@@ -100,7 +100,8 @@ export function createHarborTutorial({ root, focusCamera, onStep, onStop, onComp
         return Boolean(target.closest('.harbor-cat-button, #road-help'));
     }
     function interceptClick(event) {
-        if (event.target.closest?.('#music-controls')) return;
+        // The sound controls and the restart question stay usable during the tutorial.
+        if (event.target.closest?.('#music-controls, #road-restart-dialog')) return;
         // Informational pages can advance from the backdrop without passing
         // the same click through to the newly revealed game controls.
         if (!current().action) {
@@ -115,7 +116,7 @@ export function createHarborTutorial({ root, focusCamera, onStep, onStop, onComp
         event.preventDefault(); event.stopImmediatePropagation();
     }
     function interceptKey(event) {
-        if (event.target.closest?.('#music-controls')) return;
+        if (event.target.closest?.('#music-controls, #road-restart-dialog')) return;
         event.stopImmediatePropagation();
         if (event.key === 'Tab') {
             event.preventDefault();

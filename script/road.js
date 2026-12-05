@@ -355,6 +355,8 @@ function positionHarbor(dx=0,dy=0){
     const scale=(state.harborRoom==='cabin'
         ?Math.min(deckScale,viewport.clientWidth/1000*.9,viewport.clientHeight/1200)
         :deckScale)*1.2;
+    // Older browsers without overflow:clip may still scroll it on focus; undo that.
+    if(viewport.scrollLeft||viewport.scrollTop){viewport.scrollLeft=0;viewport.scrollTop=0;}
     // Crop the narrow water gutter outside the dock's left edge.
     const leftEdge=state.harborRoom==='deck'?-24*scale:0;
     const camera=harborCameraFocus??state.player;
@@ -950,7 +952,34 @@ document.addEventListener('pointerdown',event=>{
 });
 $('#road-chat-close').addEventListener('click',()=>closeHelp());
 $('#road-help').addEventListener('click',showHelp);
-$('#road-restart').addEventListener('click',()=>{const b=openModal('새로운 여정');b.append(paragraph('지금까지의 Road 진행과 기록을 지우고 항구에서 다시 시작할까요?'),button('처음부터 시작',()=>{resetJourneyState();closeModal();save();render();}),button('계속하기',closeModal));});
+// "다시 시작" has to work over a dialogue, the compass choice or a tutorial. Those
+// use modal dialogs or a click guard, so a press on the button is caught by its
+// position before they see it, and the question opens in its own top-level dialog.
+const restartDialog=document.createElement('dialog');
+restartDialog.id='road-restart-dialog';restartDialog.className='road-restart-dialog';restartDialog.setAttribute('aria-labelledby','road-restart-title');
+restartDialog.innerHTML='<h2 id="road-restart-title">새로운 여정</h2><p>지금까지의 Road 진행과 기록을 지우고 항구에서 다시 시작할까요?</p><div class="road-restart-actions"><button type="button" data-restart-confirm>처음부터 시작</button><button type="button" data-restart-cancel>계속하기</button></div>';
+document.body.append(restartDialog);
+function openRestart(){if(restartDialog.open)return;keys.clear();restartDialog.showModal();restartDialog.querySelector('[data-restart-cancel]').focus();}
+restartDialog.querySelector('[data-restart-cancel]').addEventListener('click',()=>restartDialog.close());
+restartDialog.querySelector('[data-restart-confirm]').addEventListener('click',()=>{
+    restartDialog.close();
+    if(modal.open)closeModal();if(flowDialog.open)flowDialog.close();closeHelp(false);
+    resetJourneyState();save();render();
+});
+window.addEventListener('pointerdown',event=>{
+    const restart=$('#road-restart');
+    if(restartDialog.open||!root.classList.contains('screen-active')||!restart.getClientRects().length)return;
+    const r=restart.getBoundingClientRect();
+    if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)return;
+    event.preventDefault();event.stopImmediatePropagation();openRestart();
+    // The click that follows this press must not reach the dialogue or tutorial behind.
+    // If no click comes (a cancelled touch), stop waiting so a later click is not lost.
+    const swallow=click=>{click.preventDefault();click.stopImmediatePropagation();};
+    window.addEventListener('click',swallow,{capture:true,once:true});
+    setTimeout(()=>window.removeEventListener('click',swallow,{capture:true}),700);
+},true);
+// Keyboard activation (Enter/Space) still arrives as a click with no pointer.
+$('#road-restart').addEventListener('click',event=>{if(event.detail===0)openRestart();});
 $('#road-interact').addEventListener('click',interact);
 function render(){
     if(root.classList.contains('screen-active'))music.play(roadMusicTrack(state.stage));
@@ -1017,7 +1046,7 @@ function clearInput(){keys.clear();harborRoute=[];save();}
 window.addEventListener('blur',clearInput);window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',clearInput);window.addEventListener('resize',()=>{if(hasForestScene())positionForest();});
 function frame(time){
     const dt=Math.min((time-(lastTime||time))/1000,0.05);lastTime=time;
-    if(active()&&!modal.open&&(!flowDialog.open||state.voyageResult)&&!chatOpen&&(!harborTutorial.active||harborTutorial.allowsMovement)){
+    if(active()&&!modal.open&&!restartDialog.open&&(!flowDialog.open||state.voyageResult)&&!chatOpen&&(!harborTutorial.active||harborTutorial.allowsMovement)){
         animationTime+=dt;saveElapsed+=dt;const dx=Number(keys.has('right'))-Number(keys.has('left')),dy=Number(keys.has('down'))-Number(keys.has('up'));
         if(state.stage==='forest'){
             const before={...state.player},speed=state.harborRoom==='cabin'?250:210;
