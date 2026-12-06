@@ -1,4 +1,5 @@
 import { playWrong } from './feedback-sound.js';
+import { audioContext } from '../audio-out.js';
 // Seven notes per round. Each new round draws its own random directions; this
 // fixed phrase is only the fallback for saves made before notes were random.
 export const SURVEY_NOTES=['up','right','down','left','up','up','right'];
@@ -83,8 +84,8 @@ export function restoreSurveyRhythm(value){
 let beatAudio;
 function audio(settings){
     if(settings.muted||settings.volume<=0)return null;
-    const AudioContext=globalThis.AudioContext??globalThis.webkitAudioContext;if(!AudioContext)return null;
-    beatAudio??=new AudioContext();
+    // The game's one shared output, woken by the first tap (see audio-out.js).
+    beatAudio=audioContext();if(!beatAudio)return null;
     if(beatAudio.state==='suspended')beatAudio.resume().catch(()=>{});
     return beatAudio;
 }

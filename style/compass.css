@@ -102,14 +102,20 @@
 /* Needle feel: each star brightens as the needle sweeps past and flares when the
    needle settles on it.
    Two identical keyframes per effect let the script restart them (data-flash 0/1). */
-.compass-star[data-flash^="pass"] .compass-star-icon { animation:star-frames var(--twinkle,2.4s) steps(1) infinite,star-pass-a .22s steps(3) both; }
+/* Kept subtle: a soft, smooth brightening, never a jump in size or a glare. The
+   flashes do not hold their last frame, so afterwards each star returns to its own
+   resting look, and the chosen star keeps a steady soft glow while it is selected. */
+.compass-star[aria-pressed="true"] .compass-star-icon { filter:var(--chosen-glow); }
+.compass-star { --chosen-glow:brightness(1.25) drop-shadow(0 0 4px var(--hi)); }
+.compass-star[data-flash^="pass"] .compass-star-icon { animation:star-frames var(--twinkle,2.4s) steps(1) infinite,star-pass-a .35s ease-out; }
 .compass-star[data-flash="pass1"] .compass-star-icon { animation-name:star-frames,star-pass-b; }
-.compass-star[data-flash^="lock"] .compass-star-icon { animation:star-frames calc(var(--twinkle,2.4s) / 2) steps(1) infinite,star-lock-a .5s steps(6) both; }
+.compass-star[data-flash^="lock"] .compass-star-icon { animation:star-frames var(--twinkle,2.4s) steps(1) infinite,star-lock-a .7s ease-out; }
 .compass-star[data-flash="lock1"] .compass-star-icon { animation-name:star-frames,star-lock-b; }
-@keyframes star-pass-a { 0% { scale:1.14; filter:brightness(1.7); } 100% { scale:1; filter:none; } }
-@keyframes star-pass-b { 0% { scale:1.14; filter:brightness(1.7); } 100% { scale:1; filter:none; } }
-@keyframes star-lock-a { 0% { scale:1.4; filter:brightness(2.4); } 40% { scale:.92; filter:brightness(1.4); } 100% { scale:1; filter:none; } }
-@keyframes star-lock-b { 0% { scale:1.4; filter:brightness(2.4); } 40% { scale:.92; filter:brightness(1.4); } 100% { scale:1; filter:none; } }
+@keyframes star-pass-a { 0% { filter:brightness(1.18); } 100% { filter:none; } }
+@keyframes star-pass-b { 0% { filter:brightness(1.18); } 100% { filter:none; } }
+/* The settle flash eases down into the chosen star's steady glow. */
+@keyframes star-lock-a { 0% { scale:1.08; filter:brightness(1.45) drop-shadow(0 0 6px var(--hi)); } 100% { scale:1; filter:var(--chosen-glow); } }
+@keyframes star-lock-b { 0% { scale:1.08; filter:brightness(1.45) drop-shadow(0 0 6px var(--hi)); } 100% { scale:1; filter:var(--chosen-glow); } }
 /* Beats the dialog's own fade-in rule for its children. */
 #Road #road-flow-dialog[data-voyage][open]>.compass-orbit[data-flash="shake0"] { animation:orbit-shake-a .24s steps(4) both; }
 #Road #road-flow-dialog[data-voyage][open]>.compass-orbit[data-flash="shake1"] { animation:orbit-shake-b .24s steps(4) both; }

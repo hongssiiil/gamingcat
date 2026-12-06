@@ -1,3 +1,4 @@
+import { audioContext } from '../audio-out.js';
 function icon(kind){
     const canvas=document.createElement('canvas');canvas.width=32;canvas.height=32;canvas.className='intro-icon';canvas.setAttribute('aria-hidden','true');
     const c=canvas.getContext('2d');c.imageSmoothingEnabled=false;
@@ -29,7 +30,7 @@ let sound;
 // settings: the effects volume and mute.
 function stampSound(settings={volume:.7,muted:false}){
     if(settings.muted||settings.volume<=0)return;
-    try{sound??=new (window.AudioContext||window.webkitAudioContext)();sound.resume().catch(()=>{});
+    try{sound=audioContext();if(!sound)return;sound.resume().catch(()=>{});
         const tone=sound.createOscillator(),gain=sound.createGain(),t=sound.currentTime;tone.type='triangle';tone.frequency.setValueAtTime(180,t);tone.frequency.exponentialRampToValueAtTime(45,t+.12);
         gain.gain.setValueAtTime(.16*settings.volume/.7,t);gain.gain.exponentialRampToValueAtTime(.001,t+.14);tone.connect(gain);gain.connect(sound.destination);tone.start(t);tone.stop(t+.15);
     }catch{/* Sound is optional when browser audio is unavailable. */}

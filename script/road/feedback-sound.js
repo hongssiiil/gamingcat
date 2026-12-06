@@ -1,11 +1,12 @@
 // Right / wrong feedback shared by 해류 타기 and the reef and storm puzzles, so a
 // mistake always sounds the same. Synthesised, follows the effects volume and
 // mute, and never throws.
+import { audioContext } from '../audio-out.js';
 let audio;
 function context(settings){
     if(!settings||settings.muted||settings.volume<=0)return null;
-    const AudioContext=globalThis.AudioContext??globalThis.webkitAudioContext;if(!AudioContext)return null;
-    audio??=new AudioContext();
+    // The game's one shared output, woken by the first tap (see audio-out.js).
+    audio=audioContext();if(!audio)return null;
     if(audio.state==='suspended')audio.resume().catch(()=>{});
     return audio;
 }
