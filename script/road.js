@@ -183,10 +183,14 @@ function save() {
     journeyChoiceHistory.splice(0, journeyChoiceHistory.length, ...state.choices);
     try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { /* Continue in memory. */ }
 }
-function announce(text) {
+// ms: how long the message stays on screen.
+function announce(text, ms = 5000) {
     $('#road-status').textContent = text;
-    clearTimeout(statusTimer); statusTimer = setTimeout(() => { $('#road-status').textContent = ''; }, 5000);
+    clearTimeout(statusTimer); statusTimer = setTimeout(() => { $('#road-status').textContent = ''; }, ms);
 }
+// The puzzle's wrong-order note is brief, and a correct cell clears it at once.
+const WRONG_ORDER='순서가 맞지 않아';
+function clearWrongOrder(){if($('#road-status').textContent===WRONG_ORDER){clearTimeout(statusTimer);$('#road-status').textContent='';}}
 function changeStage(stage) { state.stage = stage; keys.clear(); save(); render(); if (!flowDialog.open) (view.querySelector('.road-puzzle-popup [tabindex="0"]') || view).focus({ preventScroll: true }); }
 function updateResources() {
     $('#road-token').textContent = `토큰 ${state.tokens}`;
@@ -805,8 +809,9 @@ function selectStone(kind,index,automatic=false){
             else if(result==='correct')playCorrect(music.effectSettings,(kind==='pond'?state.pondTrail:state.climbTrail).length-1);
         }
         if(result==='wrong'||result==='backtrack')recordPuzzleMistake();
-        if(result==='wrong'){const target=view.querySelector(`[data-cell="${index}"]`);target?.classList.add('is-wrong');setTimeout(()=>target?.classList.remove('is-wrong'),350);announce('순서가 맞지 않아');return;}
-        if(result==='backtrack'){save();renderPuzzle({nodeId:puzzleNodeId(kind)});view.querySelector(`[data-cell="${state.puzzle[kind]}"]`)?.focus({preventScroll:true});announce('순서가 맞지 않아');return;}
+        if(result==='wrong'){const target=view.querySelector(`[data-cell="${index}"]`);target?.classList.add('is-wrong');setTimeout(()=>target?.classList.remove('is-wrong'),350);announce(WRONG_ORDER,1200);return;}
+        if(result==='backtrack'){save();renderPuzzle({nodeId:puzzleNodeId(kind)});view.querySelector(`[data-cell="${state.puzzle[kind]}"]`)?.focus({preventScroll:true});announce(WRONG_ORDER,1200);return;}
+        clearWrongOrder();
     }
     puzzleMistakes=0;hideHelpNudge();
     state.puzzle[kind]=index;
