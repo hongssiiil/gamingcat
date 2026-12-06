@@ -456,6 +456,29 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         ctx.lineTo(...clean.at(-1));ctx.stroke();ctx.restore();
     }
     function drawReef(state,motion){drawExploration(state,motion,true);}
+    // The grey course ahead. Its dots sit at fixed places along the route (every 10
+    // screen px of route distance, 4 on), counted from the route's start, so the line
+    // never restarts its rhythm where two route pieces meet: dots may shift with the
+    // camera but never blink. Before `sailed` there is nothing; just after it the dots
+    // fade in, so the line dissolves softly ahead of the ship.
+    function courseLine(segments,sailed,reveal,scale,project,opacity){
+        if(opacity<=0)return;
+        ctx.save();ctx.fillStyle=COURSE_GREY;
+        for(const segment of segments){
+            const lo=Math.max(segment.from,sailed),hi=Math.min(segment.to,reveal);
+            if(hi<=lo)continue;
+            const span=(segment.to-segment.from)||1,point=d=>{const t=(d-segment.from)/span;return project({x:segment.a.x+(segment.b.x-segment.a.x)*t,y:segment.a.y+(segment.b.y-segment.a.y)*t});};
+            const [ax]=point(lo),[bx]=point(hi);
+            if(Math.max(ax,bx)<24||Math.min(ax,bx)>W-24)continue;
+            for(let i=Math.ceil(lo*scale);i<hi*scale;i++){
+                if(i%10>=4)continue;
+                const d=i/scale,k=(d-sailed)*scale/COURSE_FADE;
+                ctx.globalAlpha=opacity*(k>=1?1:k*k*(3-2*k));
+                const [x,y]=point(d);ctx.fillRect(Math.round(x)-1,Math.round(y)-1,2,2);
+            }
+        }
+        ctx.restore();
+    }
     // Where the ship really is on the chart: its point on the course plus the helm's sideways offset.
     function voyageShipPoint(state,motion,route){
         const p=reefMapPoint(state,state.mapDistance)||sampleExploration(route,state.mapDistance);
@@ -733,17 +756,7 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         // is the way already sailed. The grey starts where the ship has reached, so
         // the two meet end to end instead of lying on top of each other.
         const sailed=state.compassVoyage?state.mapFurthest??0:0;
-        for(const segment of explorationInk(route,state.completed)){
-            if(segment.from>=reveal||segment.to<=sailed)continue;
-            const span=(segment.to-segment.from)||1,start=Math.max(0,(sailed-segment.from)/span),cut=Math.min(1,(reveal-segment.from)/span);
-            if(cut<=start)continue;
-            const at=t=>project({x:segment.a.x+(segment.b.x-segment.a.x)*t,y:segment.a.y+(segment.b.y-segment.a.y)*t});
-            const a=at(start),b=at(cut);
-            if(Math.max(a[0],b[0])<24||Math.min(a[0],b[0])>W-24)continue;
-            // Just ahead of the ship the grey fades out, so it dissolves as the ship sails on
-            // instead of losing whole dots at a time.
-            dottedTrail([a,b],.8*(1-zoom),(segment.from+span*start)*scale,2,COURSE_GREY,{from:sailed*scale,length:COURSE_FADE});
-        }
+        courseLine(explorationInk(route,state.completed),sailed,reveal,scale,project,.8*(1-zoom));
         if(reefMode&&state.reef.phase!=='zoom'){
             if(state.reef.phase==='choice'&&!state.compassVoyage)for(const marker of reefChoiceMarkers(state,geometry)){
                 reefWaterPath(state.reef.guideOrigin??geometry.entry,marker,project,marker.choice===reefRecommendation(state).choice);

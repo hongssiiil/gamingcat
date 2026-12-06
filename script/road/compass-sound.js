@@ -1,11 +1,12 @@
 // Compass choice sounds: a ratchet click while braking, a soft chime as the
 // needle passes a star, and a short rising chord when it settles on one.
 // Everything is synthesised, follows the effects volume and mute, and never throws.
+import { audioContext } from '../audio-out.js';
 let audio;
 function context(settings){
     if(!settings||settings.muted||settings.volume<=0)return null;
-    const AudioContext=globalThis.AudioContext??globalThis.webkitAudioContext;if(!AudioContext)return null;
-    audio??=new AudioContext();
+    // The game's one shared output, woken by the first tap (see audio-out.js).
+    audio=audioContext();if(!audio)return null;
     if(audio.state==='suspended')audio.resume().catch(()=>{});
     return audio;
 }

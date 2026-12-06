@@ -18,6 +18,7 @@ import {
 } from "./state.js?v=38";
 import { consumeBattleToken, renderBattleTokens, showBattleTokenLoss } from "./token.js?v=39";
 import { getBattleEncounterKind } from "./encounter.js?v=3";
+import { routeElement } from "../audio-out.js";
 
 export function createBattleFlow({ state, tokenState, ui, navigation, renderer, tutorial, scheduler, music={play(){},stop(){}} }) {
     const battleSounds = {
@@ -26,7 +27,11 @@ export function createBattleFlow({ state, tokenState, ui, navigation, renderer, 
         block: new Audio("./sounds/battle-block.wav"),
         roar: new Audio("./sounds/battle-roar.mp3"),
     };
-    Object.values(battleSounds).forEach((sound) => { sound.preload = "auto"; });
+    Object.values(battleSounds).forEach((sound) => {
+        sound.preload = "auto";
+        // Volume is set on a gain node (null without Web Audio), since iPhone/iPad ignore sound.volume.
+        sound.outputGain = routeElement(sound);
+    });
     // The recordings differ a lot in loudness (a hit is about six times louder than the
     // harbor and voyage cues). These levels bring each one to the same loudness as the
     // rest of the game's effects (about 0.13 RMS at full effects volume).
@@ -38,7 +43,9 @@ export function createBattleFlow({ state, tokenState, ui, navigation, renderer, 
         // Battle hits, heals, blocks and roars follow the effects volume, not the music volume.
         const effects = music.effectSettings;
         if (effects && (effects.muted || effects.volume <= 0)) return;
-        sound.volume = Math.min(1, (effects?.volume ?? 1) * (battleSoundLevels[name] ?? 1));
+        const loudness = Math.min(1, (effects?.volume ?? 1) * (battleSoundLevels[name] ?? 1));
+        if (sound.outputGain) { sound.volume = 1; sound.outputGain.gain.value = loudness; }
+        else sound.volume = loudness;
         sound.currentTime = 0;
         sound.playbackRate = name === "roar" ? 1.15 : 1;
         sound.play().catch(() => {});
