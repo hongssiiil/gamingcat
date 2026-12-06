@@ -11,11 +11,12 @@ const FILES={
 // Only the first part of the footstep file plays, leaving out the creak at its end.
 const STEP_PORTION=.5;
 const url=name=>new URL(`../../sounds/${name}.wav`,import.meta.url).href;
+import { audioContext } from '../audio-out.js';
 let audio;
 function context(settings){
     if(!settings||settings.muted||settings.volume<=0)return null;
-    const AudioContext=globalThis.AudioContext??globalThis.webkitAudioContext;if(!AudioContext)return null;
-    audio??=new AudioContext();
+    // The game's one shared output, woken by the first tap (see audio-out.js).
+    audio=audioContext();if(!audio)return null;
     if(audio.state==='suspended')audio.resume().catch(()=>{});
     return audio;
 }

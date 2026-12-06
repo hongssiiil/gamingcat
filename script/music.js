@@ -1,9 +1,16 @@
 import {createMusicPlayer} from './music-player.js';
 import {playHarborStep} from './road/harbor-sound.js';
+import {routeElement,unlockAudio} from './audio-out.js';
 let storage;try{storage=window.localStorage;}catch{}
 export const music=createMusicPlayer({storage,createAudio(src){
-    const audio=new Audio(src);audio.hidden=true;audio.dataset.backgroundMusic='true';document.body.append(audio);return audio;
+    const audio=new Audio(src);audio.hidden=true;audio.dataset.backgroundMusic='true';document.body.append(audio);
+    // Volume is set on this gain node, since iPhone/iPad ignore audio.volume.
+    audio.outputGain=routeElement(audio);
+    return audio;
 }});
+// Phones start audio only from a tap: wake the shared output (and the music) on the
+// first and every later tap, click or key press. iOS counts touchend/click, not pointerdown.
+for(const type of ['pointerdown','touchend','click','keydown'])document.addEventListener(type,()=>{unlockAudio();music.resume();},true);
 export function initMusicControls(){
     const host=document.createElement('div');host.id='music-controls';host.setAttribute('popover','manual');
     host.innerHTML=`<button type="button" class="music-toggle" aria-label="소리 설정" aria-expanded="false" aria-controls="music-panel"><svg viewBox="0 0 24 24" aria-hidden="true" shape-rendering="crispEdges"><path d="M3 9h4V7h2V5h3v14H9v-2H7v-2H3z" fill="currentColor"/><path class="music-waves" d="M15 8h2v8h-2zM19 5h2v14h-2z" fill="currentColor"/><path class="music-cross" d="M15 8h2v2h2V8h2v2h-2v4h2v2h-2v-2h-2v2h-2v-2h2v-4h-2z" fill="currentColor"/></svg></button><section id="music-panel" aria-label="소리 설정" hidden><div class="music-heading"><strong>소리</strong><button type="button" class="music-close" aria-label="소리 설정 닫기">×</button></div><label for="music-volume">배경음악 <output id="music-level"></output></label><input id="music-volume" type="range" min="0" max="100" step="1"><label for="effects-volume">효과음 <output id="effects-level"></output></label><input id="effects-volume" type="range" min="0" max="100" step="1"><button type="button" class="music-mute" aria-pressed="false">소리 끄기</button></section>`;

@@ -23,7 +23,11 @@ export function createMusicPlayer({createAudio,storage,schedule=fn=>setInterval(
     try{storage?.removeItem?.('gamingCatMusic');}catch{}
     function tick(){
         const audio=tracks.get(current);if(!audio)return;
-        audio.muted=muted;audio.volume=volume*musicEnvelope(audio.currentTime,audio.duration);
+        const loudness=muted?0:volume*musicEnvelope(audio.currentTime,audio.duration);
+        // A track routed through Web Audio is set by its gain node (the only volume
+        // iPhone/iPad honour); otherwise by the element itself.
+        if(audio.outputGain){audio.muted=false;audio.volume=1;audio.outputGain.gain.value=loudness;}
+        else{audio.muted=muted;audio.volume=volume*musicEnvelope(audio.currentTime,audio.duration);}
     }
     function resume(){
         const audio=tracks.get(current);if(!audio||!audio.paused||pending.has(audio))return;
