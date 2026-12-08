@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createBattleController } from './controller.js';
 import { createBattleFlow } from './flow.js';
 import { createBattleState, MOLE_INITIAL_HEALTH, ENEMY_INITIAL_HEALTH } from './state.js';
 import {freshState,choose,advanceMap,restoreState,solvePuzzle,pressClimbStone} from '../road/model.js';
@@ -16,7 +17,7 @@ function setup(navigation={}){
         enemyName:{},enemyPortrait:{},playerStatusName:{},fightSkillsDialog:{hidden:true},
         followRecommendationButton:{focus:noop},autoBattleButton:{focus:noop},
         renderBattleHistory:noop,showEnemyProbability:noop,showMenuMessage:noop,
-        updateBattleActionButtons:noop,updateStatusBars:noop,enterBattleScreen:noop,
+        updateBattleActionButtons:noop,updateStatusBars:noop,enterBattleScreen:noop,flashRoarStaminaFeedback:noop,
         exitBattleScreen(){calls.push('exit');},closeBattleLossDialog:noop,
         openBattleVictoryDialog:noop,closeBattleVictoryDialog:noop,
         setControlsLocked(s,locked){s.controlsLocked=locked;},
@@ -34,7 +35,7 @@ function setup(navigation={}){
             markBattleTutorialComplete(){calls.push('tutorial-complete');}},
         scheduler:{schedule(callback){pending.push(callback);},cancel(){pending.length=0;}}
     });
-    return {state,tokenState,flow,calls,pending,isActive:()=>active,
+    return {state,tokenState,flow,ui,calls,pending,isActive:()=>active,
         win(){
             state.enemy.health=1;state.plannedEnemyAction='attack';flow.resolvePlayerSkill(0);
             for(let i=0;pending.length&&i<10;i++)pending.shift()();
@@ -51,6 +52,8 @@ globalThis.document={querySelector(){return null;}};
 test('mole victory returns to the map and removes tutorial input restrictions',async()=>{
     const h=setup();await h.flow.enterBattle('mole');
     assert.equal(h.state.enemy.maxHealth,MOLE_INITIAL_HEALTH);assert(h.isActive());
+    assert.equal(h.state.plannedEnemyAction, 'roar');
+    assert.equal(h.state.enemyActionProbabilities.roar, 100);
     h.win();
     assert.deepEqual(h.calls,['start-tutorial','tutorial-complete','exit','tutorial:victory']);
     assert.equal(h.isActive(),false);
@@ -72,6 +75,44 @@ test('opening a new encounter cancels the old return callback and resets the ene
     await h.flow.enterBattle('mole');
     assert.equal(h.state.enemy.health,MOLE_INITIAL_HEALTH);assert(h.isActive());
     h.flow.exitBattle();assert.equal(h.isActive(),false);
+});
+
+test('auto battle records and executes the recommendation for the balance after payment', async () => {
+    for (const initialTokens of [3, 2, 1, -2]) {
+        const h = setup();
+        await h.flow.enterBattle('wolf');
+        h.tokenState.tokens = initialTokens;
+        h.state.enemyActionProbabilities = { attack: 20, recover: 0, defend: 20, roar: 60 };
+        h.state.plannedEnemyAction = 'attack';
+        h.flow.toggleAutoBattle();
+        h.pending.shift()();
+        const balance = initialTokens - 2;
+        assert.equal(h.tokenState.tokens, balance);
+        assert.equal(h.state.currentTurn.recommendation, h.state.currentRecommendation.text);
+        const predicted = balance <= 0 ? h.state.currentTurn.misjudgedAction : 'roar';
+        if (balance <= 0) assert.ok(['attack', 'recover', 'defend'].includes(predicted));
+        assert.equal(h.state.currentTurn.playerChoice, predicted === 'attack' ? '방어하기' : '힘껏 휘두르기');
+    }
+});
+test('probability lookup, manual advice and auto battle share the turn prediction', async () => {
+    const h = setup();
+    await h.flow.enterBattle('wolf');
+    h.tokenState.tokens = 1;
+    h.ui.probabilityButton = { focus() {} };
+    const controller = createBattleController(h);
+    controller.revealEnemyProbabilities();
+    const predicted = h.state.currentTurn.misjudgedAction;
+    const first = h.state.displayedEnemyActionProbabilities;
+    assert.ok(first[predicted] === Math.max(...Object.values(first)));
+    controller.acceptRecommendation();
+    const advice = h.state.currentRecommendation;
+    assert.deepEqual(h.state.displayedEnemyActionProbabilities, first);
+    h.flow.toggleAutoBattle();
+    h.pending.shift()();
+    assert.deepEqual(h.state.displayedEnemyActionProbabilities, first);
+    assert.equal(h.state.currentTurn.misjudgedAction, predicted);
+    assert.equal(h.state.currentTurn.recommendation, advice.text);
+    assert.equal(h.state.currentRecommendation.skillIndex, advice.skillIndex);
 });
 test('entry, tutorial return, wolf entry and retry never refill or erase the journey wallet',async()=>{
     const h=setup();h.tokenState.tokens=12;h.tokenState.events.push({type:'help',stage:'forest',cost:8});

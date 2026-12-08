@@ -13,11 +13,12 @@
     <link rel="stylesheet" href="style/road.css">
     <link rel="stylesheet" href="style/harbor.css?v=6">
     <link rel="stylesheet" href="style/reef.css">
-    <link rel="stylesheet" href="style/battle.css?v=53">
+    <link rel="stylesheet" href="style/battle.css?v=54">
     <link rel="stylesheet" href="start/start.css?v=3">
     <link rel="stylesheet" href="start/opening.css">
     <link rel="stylesheet" href="style/compass.css">
-    <script type="module" src="script/main.js?v=69"></script>
+    <script type="module" src="script/input-guidance.js"></script>
+    <script type="module" src="script/main.js?v=76"></script>
     <script type="module" src="start/start.js"></script>
 </head>
 
@@ -51,7 +52,10 @@
                 <header class="road-chat-header">
                     <img src="./images/character/cat/cat_front.png" alt="">
                     <div><h2 id="road-chat-title">티니</h2><span>항해를 돕는 고양이</span></div>
-                    <button type="button" id="road-chat-close" aria-label="티니 대화 닫기">×</button>
+                    <div class="road-chat-tools">
+                        <span id="road-help-token" class="road-help-token" aria-live="polite">토큰 30</span>
+                        <button type="button" id="road-chat-close" aria-label="티니 대화 닫기">×</button>
+                    </div>
                 </header>
                 <div id="road-chat-log" class="road-chat-log" role="log" aria-label="티니와의 대화" aria-live="polite" aria-relevant="additions"></div>
                 <div id="road-help-actions" class="road-help-actions" aria-label="티니에게 부탁하기"></div>

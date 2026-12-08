@@ -1,4 +1,4 @@
-import { enterBattle, exitBattle, resetBattleForJourney } from "./battle.js?v=68";
+import { enterBattle, exitBattle, resetBattleForJourney } from "./battle.js?v=74";
 import { enterRoad, exitRoad, getEndingJourney, getRoadBattleKind, returnFromVoyageBattle } from "./road.js";
 import { createEnding } from './ending.js?v=5';
 import { music, initMusicControls } from './music.js';

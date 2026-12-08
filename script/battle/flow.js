@@ -9,8 +9,8 @@ import {
     roarAtPlayer,
     skillEffects,
     spendEnemyStamina,
-} from "./rules.js?v=40";
-import { getTurnRecommendation } from "./recommendations.js?v=36";
+} from "./rules.js?v=41";
+import { getDisplayedEnemyActionProbabilities, getTurnRecommendation } from "./recommendations.js?v=41";
 import {
     ENEMY_INITIAL_HEALTH,
     MOLE_INITIAL_HEALTH,
@@ -158,6 +158,7 @@ export function createBattleFlow({ state, tokenState, ui, navigation, renderer, 
         state.activeHelpView = "prompt";
         state.currentTurn = {
             number: state.turnHistory.length + 1,
+            misjudgedAction: null,
             recommendation: "",
             playerChoice: "",
             enemyAction: "",
@@ -174,11 +175,7 @@ export function createBattleFlow({ state, tokenState, ui, navigation, renderer, 
         state.plannedEnemyAction = tutorialOpening
             ? "roar"
             : chooseEnemyAction(state, Math.random() * 100, state.enemyActionProbabilities);
-        state.currentRecommendation = getTurnRecommendation(
-            state,
-            tokenState.tokens,
-            state.enemyActionProbabilities,
-        );
+        state.currentRecommendation = null;
         state.displayedEnemyActionProbabilities = null;
         ui.renderBattleHistory(state.turnHistory, state.historyIndex);
         ui.showEnemyProbability();
@@ -514,22 +511,8 @@ export function createBattleFlow({ state, tokenState, ui, navigation, renderer, 
             return;
         }
 
-        if (tokenState.tokens <= 0) {
-            const availableSkills = skillEffects
-                .map((skill, index) => ({ skill, index }))
-                .filter(({ skill }) => state.player.stamina >= skill.staminaCost);
-            const randomSkill = availableSkills[Math.floor(Math.random() * availableSkills.length)];
-            state.currentRecommendation = null;
-            recordTurnField("recommendation", "토큰 부족으로 무작위 선택");
-            resolvePlayerSkill(randomSkill.index, true);
-            return;
-        }
-
-        const recommendation = getTurnRecommendation(
-            state,
-            tokenState.tokens,
-            state.enemyActionProbabilities,
-        );
+        state.displayedEnemyActionProbabilities = getDisplayedEnemyActionProbabilities(state, tokenState.tokens);
+        const recommendation = getTurnRecommendation(state, state.displayedEnemyActionProbabilities);
         state.currentRecommendation = recommendation;
         recordTurnField("recommendation", recommendation.text);
         resolvePlayerSkill(recommendation.skillIndex, true);

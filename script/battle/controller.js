@@ -1,20 +1,27 @@
 import {
     getDisplayedEnemyActionProbabilities,
     getTurnRecommendation,
-} from "./recommendations.js?v=36";
+} from "./recommendations.js?v=41";
 
 export function createBattleController({ state, tokenState, flow, ui, tutorial }) {
+    function refreshHelpJudgment() {
+        state.displayedEnemyActionProbabilities = getDisplayedEnemyActionProbabilities(
+            state, tokenState.tokens,
+        );
+        if (state.recommendationRevealed) {
+            state.currentRecommendation = getTurnRecommendation(
+                state, state.displayedEnemyActionProbabilities,
+            );
+            flow.recordTurnField("recommendation", state.currentRecommendation.text);
+        }
+    }
+
     function acceptRecommendation() {
         if (state.controlsLocked) return;
         if (!state.recommendationRevealed) {
             if (!flow.spendToken("recommendation")) return;
             state.recommendationRevealed = true;
-            state.currentRecommendation = getTurnRecommendation(
-                state,
-                tokenState.tokens,
-                state.enemyActionProbabilities,
-            );
-            flow.recordTurnField("recommendation", state.currentRecommendation.text);
+            refreshHelpJudgment();
         }
         if (state.activeHelpView !== "recommendation") {
             state.activeHelpView = "recommendation";
@@ -34,10 +41,7 @@ export function createBattleController({ state, tokenState, flow, ui, tutorial }
         if (!state.probabilityRevealed) {
             if (!flow.spendToken("probability")) return;
             state.probabilityRevealed = true;
-            state.displayedEnemyActionProbabilities = getDisplayedEnemyActionProbabilities(
-                state.enemyActionProbabilities,
-                tokenState.tokens,
-            );
+            refreshHelpJudgment();
         }
         state.activeHelpView = "probability";
         const enemyName = state.enemyKind === "mole" ? "코코넛 해적" : "해적";
