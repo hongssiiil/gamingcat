@@ -345,7 +345,16 @@ body:has(#Road.screen-active) .screen-navigation button:focus-visible { outline:
 #Road .road-chat-header>img { width:38px; height:38px; object-fit:contain; image-rendering:pixelated; }
 #Road .road-chat-header h2 { margin:0 0 5px; font-size:16px; font-weight:normal; }
 #Road .road-chat-header span { color:#a6b1a0; font-size:10px; }
-#Road #road-chat-close { margin-left:auto; padding:0 5px; font-size:17px; }
+#Road .road-chat-header #road-help-token {
+    display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto;
+    min-height:32px; padding:5px 8px; border:4px solid transparent;
+    border-image:url('../images/road/pixel-frame.svg') 8 fill / 4px / 0 stretch;
+    color:#f4e3b1; background:#202b22; font-size:13px; line-height:1; white-space:nowrap;
+    text-shadow:1px 1px #161d16;
+}
+#Road .road-chat-header #road-help-token::before { content:'◆ '; color:#ddba68; }
+#Road .road-chat-tools { display:flex; align-items:center; gap:6px; margin-inline-start:auto; }
+#Road #road-chat-close { padding:0 5px; font-size:17px; }
 #Road .road-chat-log { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:18px 16px; scrollbar-color:#64705b #1d2823; scrollbar-width:thin; }
 #Road .road-message { margin:0 0 22px; width:fit-content; max-width:92%; font-size:13px; overflow-wrap:anywhere; }
 #Road .road-message-author { display:block; font-size:10px; color:#b7c3ac; margin-bottom:8px; }
@@ -460,6 +469,7 @@ body:has(#Road.screen-active) .screen-navigation button:focus-visible { outline:
 
 /* Obstacles open over the journey map, keeping the player's place visible. */
 #Road #road-help { left:auto; right:18px; bottom:14px; z-index:20; min-height:76px; display:flex; gap:12px; padding:7px 15px 7px 7px; border:3px solid #8a7046; border-image:none; background:#f0dfb0; color:#40351f; box-shadow:inset 2px 2px #fff3cf,inset -2px -2px #c8af7a,4px 4px #16211b; text-shadow:none; }
+#Road #road-help[hidden] { display:none; }
 #Road #road-help img { width:58px; height:58px; padding:4px; background:#fff0ca; filter:none; }
 #Road #road-help .road-help-copy { padding:0; background:none; border:0; box-shadow:none; color:#40351f; font-size:14px; }
 #Road #road-help strong { display:block; font: bold 19px/1.2 var(--game-font-emphasis); letter-spacing:2px; }

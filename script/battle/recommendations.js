@@ -1,4 +1,4 @@
-import { skillEffects, wolfCombatRules, getEnemyActionProbabilities } from "./rules.js?v=39";
+import { skillEffects, wolfCombatRules, getEnemyActionProbabilities } from "./rules.js?v=41";
 
 function scoreSkill(
     state,
@@ -35,17 +35,6 @@ function scoreSkill(
         + (expectedStaminaGain - skill.staminaCost) * 0.2
         - expectedStaminaPressure * 0.2
         - defendedIncomingDamage * 1.2;
-}
-
-function debtPenalty(tokens) {
-    if (tokens > 0) return { rank: 0, message: "" };
-    const debt = Math.abs(tokens);
-    const message = debt >= 4
-        ? "토큰 빚이 커서 티니가 엉뚱한 말을 하고 있어."
-        : debt >= 1
-            ? "토큰 빚 때문에 티니의 판단이 크게 흐려졌어."
-            : "토큰이 바닥나서 티니가 멍해졌어.";
-    return { rank: 2, message };
 }
 
 const enemyActionLabels = {
@@ -94,14 +83,9 @@ function describePlayerSkill(skillIndex) {
     return "숨을 고르자!";
 }
 
-export function getTurnRecommendation(
-    state,
-    tokens = 0,
-    enemyProbabilities = state.enemyActionProbabilities ?? getEnemyActionProbabilities(state),
-) {
-    const penalty = debtPenalty(tokens);
-    const mostLikelyAction = getMostLikelyEnemyAction(enemyProbabilities);
-    let skillIndex = getRecommendedSkillIndex(state, mostLikelyAction);
+export function getTurnRecommendation(state, perceived) {
+    const mostLikelyAction = getMostLikelyEnemyAction(perceived);
+    const skillIndex = getRecommendedSkillIndex(state, mostLikelyAction);
     const needsMoreStamina = state.player.stamina < skillEffects[skillIndex].staminaCost;
 
     if (needsMoreStamina) {
@@ -113,61 +97,34 @@ export function getTurnRecommendation(
         };
     }
 
-    if (penalty.rank > 0) {
-        const candidates = skillEffects
-            .map((skill, skillIndex) => ({
-                action: "skill",
-                skillIndex,
-                score: state.player.stamina < skill.staminaCost
-                    ? -1000
-                    : scoreSkill(state, skillIndex, enemyProbabilities),
-            }))
-            .sort((a, b) => b.score - a.score);
-        const confused = state.player.stamina >= state.player.maxStamina
-            ? candidates.find((candidate) => candidate.skillIndex === 2)
-            : candidates[Math.min(penalty.rank, candidates.length - 1)];
-        if (confused) skillIndex = confused.skillIndex;
-    }
-
-    let actionText = describePlayerSkill(skillIndex);
-    if (penalty.rank > 0 && skillIndex === 2 && state.player.stamina >= state.player.maxStamina) {
-        actionText = "스태미나가 부족하니까 숨을 고르자!";
-    } else if (penalty.rank > 0 && state.player.stamina < skillEffects[skillIndex].staminaCost) {
-        actionText = `스태미나가 넉넉하니까 ${describePlayerSkill(skillIndex)}`;
-    }
-
     return {
         action: "skill",
         skillIndex,
-        text: [
-            `상대가 이번 턴에 ${enemyActionLabels[mostLikelyAction]}할 확률이 가장 높아! 우리는 ${actionText}`,
-            penalty.message,
-        ].filter(Boolean).join("\n"),
-        score: scoreSkill(state, skillIndex, enemyProbabilities),
+        text: `상대가 이번 턴에 ${enemyActionLabels[mostLikelyAction]}할 확률이 가장 높아! 우리는 ${describePlayerSkill(skillIndex)}`,
+        score: scoreSkill(state, skillIndex, perceived),
     };
 }
 
-export function getDisplayedEnemyActionProbabilities(probabilities, tokens) {
+export function getDisplayedEnemyActionProbabilities(state, tokens, random = Math.random) {
+    const probabilities = state.enemyActionProbabilities;
     if (tokens > 0) return { ...probabilities };
 
-    const debt = Math.abs(tokens);
-    const displayedConfidence = Math.max(5, 80 - debt * 20);
     const actions = Object.keys(probabilities);
-    const actualAction = actions.reduce((mostLikely, action) => (
-        probabilities[action] > probabilities[mostLikely] ? action : mostLikely
-    ), actions[0]);
-    const otherActions = actions.filter((action) => action !== actualAction);
-    const otherProbability = otherActions.reduce(
-        (sum, action) => sum + probabilities[action],
-        0,
-    );
-    const remainingProbability = 100 - displayedConfidence;
+    const highest = Math.max(...Object.values(probabilities));
+    if (!state.currentTurn.misjudgedAction) {
+        const alternatives = actions.filter(action => probabilities[action] < highest);
+        if (!alternatives.length) return { ...probabilities };
+        state.currentTurn.misjudgedAction = alternatives[Math.floor(random() * alternatives.length)];
+    }
+    const favored = state.currentTurn.misjudgedAction;
+    const actual = actions.find(action => probabilities[action] === highest);
+    const perceived = { ...probabilities, [actual]: probabilities[favored], [favored]: highest };
 
-    return Object.fromEntries(actions.map((action) => {
-        if (action === actualAction) return [action, displayedConfidence];
-        const share = otherProbability > 0
-            ? probabilities[action] / otherProbability
-            : 1 / otherActions.length;
-        return [action, remainingProbability * share];
-    }));
+    const shift = 0.1;
+    for (const action of actions) {
+        perceived[action] = action === favored
+            ? highest + (100 - highest) * shift
+            : perceived[action] * (1 - shift);
+    }
+    return perceived;
 }

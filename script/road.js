@@ -193,7 +193,9 @@ const WRONG_ORDER='순서가 맞지 않아';
 function clearWrongOrder(){if($('#road-status').textContent===WRONG_ORDER){clearTimeout(statusTimer);$('#road-status').textContent='';}}
 function changeStage(stage) { state.stage = stage; keys.clear(); save(); render(); if (!flowDialog.open) (view.querySelector('.road-puzzle-popup [tabindex="0"]') || view).focus({ preventScroll: true }); }
 function updateResources() {
-    $('#road-token').textContent = `토큰 ${state.tokens}`;
+    const label = `토큰 ${state.tokens}`;
+    $('#road-token').textContent = label;
+    $('#road-help-token').textContent = label;
 }
 function openModal(title) {
     closeHelp(false);
@@ -923,7 +925,7 @@ function advanceTinySearch(dt){
     }
 }
 function showHelp(){
-    if(puzzleSolving)return;
+    if(puzzleSolving||state.completed.includes('battle')||state.voyageResult)return;
     if(chatOpen){closeHelp();return;}
     puzzleMistakes=0;hideHelpNudge();
     keys.clear(); harborRoute=[]; chatOpen=true; chatPanel.hidden=false;
@@ -1020,6 +1022,9 @@ function render(){
     mapResizeObserver?.disconnect();mapResizeObserver=null;mapRenderer=null;
     if(helpStage!==state.stage){helpStage=state.stage;puzzleMistakes=0;helpSuggested=false;hideHelpNudge();}
     root.dataset.stage=state.stage;
+    const helpUnavailable=state.completed.includes('battle')||Boolean(state.voyageResult);
+    $('#road-help').hidden=helpUnavailable;
+    if(helpUnavailable&&chatOpen)closeHelp(false);
     const forestScene=hasForestScene(), forestPopup=forestPopupStages.has(state.stage);
     root.classList.toggle('road-forest-scene',forestScene);
     if(!forestPopup&&flowDialog.open)flowDialog.close();

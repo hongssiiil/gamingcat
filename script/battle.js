@@ -12,11 +12,11 @@ import {
     isBattleTutorialActive,
     startBattleTutorial,
     stopBattleTutorial,
-} from "./battle/tutorial.js?v=12";
+} from "./battle/tutorial.js?v=13";
 import { setBattleBackground, setBattleEnemy, startBattleRenderer } from "./battle/renderer.js?v=51";
 import * as ui from "./battle/ui.js?v=45";
-import { createBattleFlow } from "./battle/flow.js?v=29";
-import { createBattleController } from "./battle/controller.js?v=4";
+import { createBattleFlow } from "./battle/flow.js?v=35";
+import { createBattleController } from "./battle/controller.js?v=9";
 
 const state = createBattleState();
 const tokenState = journeyTokens;
