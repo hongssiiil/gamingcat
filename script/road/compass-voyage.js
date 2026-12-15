@@ -42,8 +42,11 @@ export function finishVoyageBattle(state,result) {
     if(!state.completed.includes('battle'))state.completed.push('battle');
     // A long runway: the ship sails on by itself through the battle-result talk,
     // and bringIslandNear() places the island once the talk is over.
-    const route=explorationRoute(state.completedPaths),ship=sampleExploration(route,state.mapDistance); const last=state.completedPaths.at(-1),end={x:ship.x+2600,y:ship.y};
-    state.completedPaths=state.completedPaths.map((p,i)=>i===4?{...p,points:[...p.points.filter(([x])=>x<ship.x),[ship.x,ship.y],[end.x,end.y]],end,label:'별섬'}:p);
+    const route=explorationRoute(state.completedPaths),ship=sampleExploration(route,state.mapDistance);
+    const end={x:ship.x+2600,y:ship.y};
+    // The pirates may catch the ship on the leg before the last: its course then ends there, while its island stays in place.
+    state.completedPaths=state.completedPaths.map((p,i)=>i===4?{...p,points:[...p.points.filter(([x])=>x<ship.x),[ship.x,ship.y],[end.x,end.y]],end,label:'별섬'}
+        :i===3&&p.end.x>ship.x?{...p,points:[...p.points.filter(([x])=>x<ship.x),[ship.x,ship.y]]}:p);
     state.events.push({type:'voyage-battle-result',result});
     return true;
 }
