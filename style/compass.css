@@ -138,11 +138,22 @@
 .voyage-dialogue[hidden] { display:none!important; }
 .compass-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 
-/* Tiny sits on the star she recommends and hops when the needle points at it. */
-.compass-tiny { position:absolute; left:50%; top:-44px; width:56px; height:56px; translate:-50% 0; image-rendering:pixelated; filter:drop-shadow(2px 0 0 #f3e6c4) drop-shadow(-2px 0 0 #f3e6c4) drop-shadow(0 2px 0 #f3e6c4) drop-shadow(0 -2px 0 #f3e6c4); pointer-events:none; z-index:1; }
-/* One short hop each time the needle reaches her star; it always lands. */
-.compass-star[data-tiny="hop"] .compass-tiny { animation:tiny-hop .32s cubic-bezier(.3,.7,.4,1) both; }
-@keyframes tiny-hop { 0% { translate:-50% 0; } 45% { translate:-50% -10px; } 100% { translate:-50% 0; } }
+/* Tiny keeps hopping on the star she recommends. Her picture is 4:3 with empty
+   margins, so --tiny (its width) also sets how far up her feet meet the star. */
+.compass-orbit { --tiny:108px; --hop:14px; }
+.compass-tiny { position:absolute; left:calc(50% + var(--tiny)*.045); top:calc(var(--tiny)*-.64 + 8px); width:var(--tiny); height:calc(var(--tiny)*.75); translate:-50% 0; transform-origin:50% 85%; image-rendering:pixelated; filter:drop-shadow(2px 0 0 #f3e6c4) drop-shadow(-2px 0 0 #f3e6c4) drop-shadow(0 2px 0 #f3e6c4) drop-shadow(0 -2px 0 #f3e6c4); pointer-events:none; z-index:1; animation:tiny-hop .9s infinite; }
+/* Once a star is picked she finishes the hop she is in and stays put. */
+.compass-orbit[data-tiny="rest"] .compass-tiny { animation:none; }
+/* Crouch, jump, land, and a short breath before the next hop. */
+@keyframes tiny-hop {
+    0%,100% { translate:-50% 0; scale:1 1; animation-timing-function:ease-out; }
+    14% { translate:-50% 0; scale:1.06 .9; animation-timing-function:cubic-bezier(.2,.7,.4,1); }
+    42% { translate:-50% calc(var(--hop)*-1); scale:.98 1.03; animation-timing-function:cubic-bezier(.6,0,.8,.4); }
+    68% { translate:-50% 0; scale:1.05 .92; animation-timing-function:ease-out; }
+    82% { translate:-50% 0; scale:1 1; }
+}
+/* Room above the top star, so a hop never reaches the question. */
+.compass-orbit[data-tiny] { height:416px; }
 
 /* Tiny's recommendation: her face beside the star, the reason below, then 확인. */
 .compass-advice { position:absolute; left:50%; top:46%; z-index:5; display:grid; justify-items:center; gap:12px; width:min(460px,calc(100% - 40px)); padding:18px 22px 16px; background:#ead9b0; color:#2b2113; text-align:center; transform:translate(-50%,-50%); animation:advice-pop .26s cubic-bezier(.2,.9,.3,1.2) both; }
@@ -211,8 +222,10 @@
 }
 @media(max-width:600px) {
  #Road #road-flow-dialog[data-voyage="compass"][open] { gap:6px; padding:4px 4px 0; }
+ .compass-orbit { --tiny:84px; --hop:11px; }
  .compass-banner { padding:8px 10px; }
  .compass-orbit { height:280px; }
+ .compass-orbit[data-tiny] { height:296px; }
  .compass-orbit .voyage-compass { width:140px; height:140px; }
  .compass-star { width:110px; transform:translate(-50%,-17px); }
  .compass-star:nth-of-type(1) { left:calc(50% - 118px); top:calc(100% - 145px); }
@@ -240,4 +253,32 @@
 /* Sailing continues behind the dialogue; its controls return when it closes. */
 #Road:has(#road-flow-dialog[data-voyage="dialogue"][open]:not(:modal)) :is(.voyage-helm,#road-help) {
     visibility:hidden; pointer-events:none;
+}
+
+/* Short screens (a phone held sideways): everything shrinks together so the
+   question, Tiny, the three stars and the buttons all stay on screen. */
+@media(min-width:601px) and (max-height:620px) {
+ #Road #road-flow-dialog[data-voyage="compass"][open] { gap:8px; }
+ .compass-orbit,.compass-orbit[data-tiny] { --tiny:84px; --hop:10px; height:330px; }
+ .compass-orbit .voyage-compass { width:150px; height:150px; }
+ .compass-star:nth-of-type(1),.compass-star:nth-of-type(3) { top:calc(100% - 180px); }
+ .compass-star:nth-of-type(2) { top:calc(100% - 260px); }
+ .compass-star-icon { width:82px; height:82px; margin:-21px 0 -18px; }
+}
+@media(min-width:601px) and (max-height:500px) {
+ #Road #road-flow-dialog[data-voyage="compass"][open] { gap:4px; height:calc(100dvh - 8px); padding:0 8px; }
+ .compass-banner { margin:0; padding:0 14px 2px; border-width:10px; }
+ .compass-question { font-size:18px; }
+ .compass-orbit,.compass-orbit[data-tiny] { --tiny:62px; --hop:7px; height:228px; }
+ .compass-orbit .voyage-compass { width:96px; height:96px; }
+ .compass-star { gap:0; padding-bottom:0; }
+ .compass-star:nth-of-type(1),.compass-star:nth-of-type(3) { top:calc(100% - 150px); }
+ .compass-star:nth-of-type(2) { width:340px; top:calc(100% - 158px); }
+ .compass-star-icon { width:66px; height:66px; margin:-17px 0 -15px; }
+ .compass-star-name { font-size:18px; }
+ .compass-option { font-size:14px; line-height:1.35; }
+ .compass-star:nth-of-type(2) .compass-option { max-width:none; }
+ #Road #road-flow-dialog .compass-actions :is(.compass-confirm,.compass-retry) { min-height:44px; margin:2px; padding:6px 26px; font-size:18px; }
+ .compass-advice { gap:8px; padding:8px 16px 6px; }
+ #Road #road-flow-dialog .compass-advice-ok { min-height:44px; padding:6px 26px; }
 }
