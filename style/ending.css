@@ -37,6 +37,72 @@ body:has(.ending-screen.screen-active){margin:0;padding:0;overflow:hidden;backgr
 .ending-screen .ending-small-button:hover{background:#2b415b;border-color:#c9d7e8}
 .ending-record{bottom:84px;max-height:min(240px,32dvh);width:min(430px,calc(100% - 32px));padding:16px 20px}
 .ending-screen [data-status]{bottom:70px;max-width:80%;width:80%}
-body:has(#Ending.screen-active) #music-controls{bottom:max(16px,env(safe-area-inset-bottom));left:max(16px,env(safe-area-inset-left))}
 @media(max-width:600px){.ending-legend{max-width:300px;gap:5px 12px;font-size:10px;margin-top:12px}.ending-heading h1{font-size:19px}.ending-heading small{font-size:9px}.ending-actions{left:80px;right:12px;gap:8px}.ending-screen .ending-small-button{padding:6px 10px;font-size:10px}.ending-record{padding:12px;bottom:84px}.ending-skip{top:165px;font-size:9px!important}}
 @media(max-height:500px){.ending-legend{margin-top:8px}.ending-heading h1{font-size:18px}.ending-record{max-height:32dvh;width:min(420px,70vw)}.ending-skip{top:96px}}
+
+/* ---- 다른 별자리 보기 ---- */
+.ending-actions{left:max(16px,env(safe-area-inset-left))}.ending-actions [data-restart]{margin-left:auto}
+.ending-gallery[hidden],.ending-gallery ul[hidden]{display:none}
+.ending-gallery ul{position:absolute;left:0;bottom:calc(100% + 12px);pointer-events:auto;list-style:none;margin:0;padding:8px;display:grid;gap:6px;border:2px solid #667da3;background:#111d33f2;box-shadow:3px 3px #0c1324}
+.ending-gallery li button{display:flex;align-items:center;gap:12px;width:100%;padding:4px 14px 4px 4px;border:2px solid transparent;background:transparent;color:#c5d2e5;text-align:left;cursor:pointer}
+.ending-gallery li button:hover{background:#1e3150}.ending-gallery li button[aria-pressed=true]{border-color:#b09a70;background:#1a2a47}
+.ending-gallery canvas{display:block;flex:none;width:72px;height:48px;image-rendering:pixelated;box-shadow:0 0 0 1px #3d5478}
+.ending-gallery strong,.ending-gallery small{display:block;font-weight:400;white-space:nowrap}.ending-gallery strong{font-size:13px;color:#f0dfb2}.ending-gallery small{font-size:11px;margin-top:4px;color:#9fb2d0}.ending-gallery small[hidden]{display:none}
+.ending-gallery li:last-child{grid-column:1/-1;border-top:1px solid #3d5478;padding-top:6px}
+.ending-gallery li .ending-return{justify-content:center;min-height:40px;padding:4px 12px;font-size:12px;color:#f0dfb2}
+.ending-legend[hidden],.ending-stars[hidden]{display:none}
+@media(max-width:1099px),(max-height:639px){
+    .ending-gallery ul{grid-template-columns:repeat(4,auto);gap:4px;padding:6px}
+    .ending-gallery li:not(:last-child) button{flex-direction:column;gap:5px;padding:3px;width:auto;min-width:78px;text-align:center}
+    .ending-gallery strong{font-size:11px}.ending-gallery small{font-size:10px;margin-top:2px}
+}
+@media(max-width:600px){.ending-heading h1{margin-bottom:22px}.ending-actions{left:12px}.ending-gallery ul{right:0;grid-template-columns:repeat(4,1fr)}.ending-gallery li:not(:last-child) button{min-width:0;width:100%;height:100%;padding:3px 0}.ending-gallery canvas{width:100%;max-width:72px;height:auto;aspect-ratio:3/2}.ending-gallery strong{font-size:10px;letter-spacing:-.04em}}
+/* Only in the ending the sound button moves up to the left corner, so its panel opens downwards. */
+body:has(#Ending.screen-active) #music-controls{top:max(16px,env(safe-area-inset-top));bottom:auto}
+body:has(#Ending.screen-active) #music-controls:not(#k):not(#k) #music-panel{top:56px;bottom:auto}
+
+/* ---- 항해 크레딧 ---- */
+.ending-credits{position:absolute;z-index:2;overflow:hidden auto;scrollbar-width:none;text-align:center;color:#dfe6f2;text-shadow:1px 1px #0a1426,0 0 6px #0a1426;touch-action:pan-y;overscroll-behavior:contain;transition:opacity .4s steps(6);
+    -webkit-mask-image:linear-gradient(transparent,#000 16%,#000 86%,transparent);mask-image:linear-gradient(transparent,#000 16%,#000 86%,transparent)}
+.ending-credits::-webkit-scrollbar{display:none}.ending-credits[hidden]{display:none}.ending-credits[data-away=true]{opacity:0;pointer-events:none}
+.ending-screen .ending-credits:focus{outline:none}.ending-screen .ending-credits:focus-visible{outline:1px dashed #8fa3c4;outline-offset:-2px}
+.credit-reel{padding:var(--run,0px) 12px;display:grid;justify-items:center;gap:34px}
+.credit-reel :is(h2,h3,p,ul){margin:0;font-weight:400;text-align:center}
+.credit-reel canvas,.credit-reel img,.credit-stars i{image-rendering:pixelated}
+.credit-title small{display:block;font-size:12px;color:#a9b9d4;margin-bottom:10px}.credit-title h2{font-size:22px;color:#f0dfb2;font-family:var(--game-font-emphasis)}
+.credit-note{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:#a9b9d4;padding-top:16px}
+.credit-tini{width:20px;height:18px}
+.credit-scene{display:grid;justify-items:center;gap:5px;width:100%}.credit-scene h3{font-size:12px;color:#c9b88f;letter-spacing:.08em}
+.credit-stars{display:flex;align-items:center;justify-content:center;gap:8px;height:62px}
+.credit-stars span{position:relative;display:grid;place-items:center;width:60px;height:60px}
+.credit-stars i{display:block;width:33px;height:33px;background:no-repeat 0 0/200% 100%;opacity:.6}
+.credit-stars .is-chosen i{width:66px;height:66px;margin:-3px;opacity:1;animation:credit-twinkle 2.6s steps(1) infinite}
+.credit-stars .credit-tini{position:absolute;left:50%;bottom:-6px;translate:-50% 0}.credit-stars span:not(.is-chosen) .credit-tini{bottom:4px}
+@keyframes credit-twinkle{50%{background-position:100% 0}}
+.credit-reel .credit-name{font-size:20px;color:#f6ecd0;line-height:1.4}
+.credit-reel .credit-line{font-size:13px;line-height:1.7;color:#cfd9ea;word-break:keep-all;text-wrap:balance;max-width:280px}
+.credit-reel .credit-route{font-size:12px;color:#9fb2d0}
+.credit-skull{width:56px;height:64px;margin:4px 0}
+.credit-actions{list-style:none;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px;max-width:260px;font-size:13px;color:#cfd9ea}.credit-actions b{font-weight:400;color:#c9b88f;margin-left:6px}
+.credit-tokens{width:180px;height:54px;margin:6px 0}
+.credit-cast{display:flex;justify-content:center;gap:40px}.credit-cast div{display:grid;justify-items:center;align-content:end;gap:4px}.credit-cast img{height:52px;width:auto;margin-bottom:6px;filter:drop-shadow(0 0 1px #8396bb)}.credit-cast .credit-cat img{height:40px}
+.credit-cast small{font-size:11px;color:#a9b9d4}.credit-cast span{font-size:15px;color:#f6ecd0}
+.credit-end{font-size:18px;color:#f0dfb2;letter-spacing:.06em}
+
+/* ---- 별자리 QR 저장 ---- */
+.ending-screen dialog.ending-share{position:fixed;width:min(320px,calc(100vw - 32px));max-height:calc(100dvh - 24px);overflow:auto;padding:22px 20px 18px;text-align:center;border:2px solid #7c91aa;background:#12203a;color:#d6e2ef;box-shadow:4px 4px #070e1b,inset 0 0 0 1px #2c4365}
+.ending-screen dialog.ending-share::backdrop{background:#060c18b8}
+.ending-share small{display:block;font-size:12px;color:#a9b9d4}.ending-share h2{margin:8px 0 14px;font-size:20px;font-weight:400;color:#f0dfb2;font-family:var(--game-font-emphasis)}
+.ending-share canvas{display:block;margin:0 auto;image-rendering:pixelated;border:2px solid #b09a70;box-shadow:0 0 0 4px #1c2f50,0 0 24px #b09a7040}.ending-share canvas[hidden]{display:none}
+.ending-share [data-share-note]{margin:16px 0;font-size:13px;line-height:1.7;white-space:pre-line;color:#cfd9ea}
+.ending-screen dialog.ending-share .ending-small-button{width:100%;border-image:none;border:2px solid #7c91aa;background:#1d3351;color:#e6edf6;font-size:13px}
+.ending-screen dialog.ending-share .ending-small-button:hover{background:#2b4669;border-color:#c9d7e8}
+.ending-share .ending-share-status{margin:0;font-size:12px;color:#c9b88f}.ending-share .ending-share-status:not(:empty){margin-top:10px}
+.ending-screen dialog.ending-share .ending-share-close{position:absolute;top:6px;right:6px;width:44px;height:44px;min-height:44px;padding:0;border:0;border-image:none;background:none;color:#a9b9d4;font-size:18px}
+@media(prefers-reduced-motion:reduce){.credit-stars .is-chosen i{animation:none}.ending-credits{transition:none}}
+/* A phone on its side: the code on the left, the words and the button on the right. */
+@media(max-height:500px) and (min-width:520px){
+    .ending-screen dialog.ending-share[open]{display:grid;grid-template-columns:auto 1fr;grid-template-rows:1fr auto auto auto auto 1fr;column-gap:24px;align-items:center;width:min(500px,calc(100vw - 32px));padding:18px 22px}
+    .ending-share canvas{grid-column:1;grid-row:1/-1}.ending-share>:is(small,h2,p,.ending-small-button){grid-column:2}
+    .ending-share small{grid-row:2}.ending-share h2{grid-row:3;margin:6px 0 0}.ending-share [data-share-note]{grid-row:4;margin:12px 0}.ending-share .ending-small-button{grid-row:5}.ending-share .ending-share-status{grid-row:6;align-self:start}
+}

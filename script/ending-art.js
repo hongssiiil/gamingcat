@@ -13,7 +13,7 @@ export function pixelLine(ctx,x0,y0,x1,y1,color,step=2){
 }
 const CROSS=['00000100000','00000100000','00001110000','00001110000','00111111100','11111111111','00111111100','00001110000','00001110000','00000100000','00000100000'];
 const DIAMOND=['0001000','0011100','0111110','1111111','0111110','0011100','0001000'];
-function glyph(ctx,rows,x,y,unit,color){
+export function glyph(ctx,rows,x,y,unit,color){
     ctx.fillStyle=color;const ox=Math.round(x-rows[0].length*unit/2),oy=Math.round(y-rows.length*unit/2);
     rows.forEach((row,yy)=>{for(let xx=0;xx<row.length;xx++)if(row[xx]==='1')ctx.fillRect(ox+xx*unit,oy+yy*unit,unit,unit);});
 }
@@ -125,7 +125,8 @@ export function drawNightDetails(ctx,width,height,coords,time=0,still=false,them
     const cx=coords.reduce((sum,p)=>sum+p.x,0)/coords.length,cy=coords.reduce((sum,p)=>sum+p.y,0)/coords.length;
     const span=Math.max(...coords.map(p=>p.x))-Math.min(...coords.map(p=>p.x));
     const art=WATERMARKS[theme]||WATERMARKS.traveler;
-    if(VOYAGE_ART.has(theme)){
+    // theme null: the sky alone, with nothing drawn behind the stars.
+    if(theme!==null&&VOYAGE_ART.has(theme)){
         // Voyage pictures fill the area behind the stars, like a figure the
         // constellation is traced over; a half-step offset pass softens the edges.
         const rise=Math.max(...coords.map(p=>p.y))-Math.min(...coords.map(p=>p.y));
@@ -133,7 +134,7 @@ export function drawNightDetails(ctx,width,height,coords,time=0,still=false,them
         const soft=Math.max(2,Math.round(big/4)*2)/2;
         ctx.globalAlpha=.022;for(const [dx,dy] of [[-soft,0],[soft,0],[0,-soft],[0,soft]])glyph(ctx,art,cx+dx,cy+dy,big,'#9aabdc');
         ctx.globalAlpha=.05;glyph(ctx,art,cx,cy,big,'#9aabdc');
-    }else{
+    }else if(theme!==null){
         const unit=Math.max(3,Math.min(8,Math.round(span/75)));
         ctx.globalAlpha=.055;glyph(ctx,art,cx,cy,unit,'#9aabdc');
     }

@@ -20,17 +20,19 @@ export function endingRecords({choices=[],battles=[]}={},result){
     return records.map((record,index)=>({...record,black:result==='escape'&&index===records.length-1&&record.result==='escape'}));
 }
 export function constellationName(records){
-    return {cat:'함께 걷는 검은고양이자리',compass:'자신의 길을 낸 나침반자리',traveler:'숲을 건넌 여행자자리'}[constellationTheme(records)];
+    return LEGACY_NAMES[constellationTheme(records)];
 }
+const LEGACY_NAMES=Object.freeze({cat:'함께 걷는 검은고양이자리',compass:'자신의 길을 낸 나침반자리',traveler:'숲을 건넌 여행자자리'});
+export function constellationTitle(theme){return VOYAGE_CONSTELLATIONS.find(c=>c.theme===theme)?.name??LEGACY_NAMES[theme]??'';}
 // The voyage constellation is named by the tokens left at the end. Each step
 // down leans a little more on Tini, told as an image rather than a score:
 // a lone sail, two sails side by side, a cat lighting the way, then a cat
 // carrying the traveller along.
 export const VOYAGE_CONSTELLATIONS=Object.freeze([
-    {min:20,name:'외돛자리',theme:'loneSail'},
-    {min:10,name:'쌍돛자리',theme:'twinSail'},
-    {min:0,name:'등불고양이자리',theme:'lanternCat'},
-    {min:-Infinity,name:'고양이품자리',theme:'cradleCat'},
+    {min:20,name:'외돛자리',theme:'loneSail',story:'돛 하나를 올리고 밤바다를 건넌 별자리',when:'토큰을 20개 이상 남긴 여정에서 떠올라요'},
+    {min:10,name:'쌍돛자리',theme:'twinSail',story:'두 돛이 나란히 물결을 나눈 별자리',when:'토큰을 10~19개 남긴 여정에서 떠올라요'},
+    {min:0,name:'등불고양이자리',theme:'lanternCat',story:'고양이가 등불을 들어 뱃길을 비춘 별자리',when:'토큰을 0~9개 남긴 여정에서 떠올라요'},
+    {min:-Infinity,name:'고양이품자리',theme:'cradleCat',story:'고양이가 여행자를 품고 건너온 별자리',when:'토큰을 빌려 쓴 여정에서 떠올라요'},
 ]);
 const voyageConstellation=(tokens=30)=>{
     const left=Number.isFinite(tokens)?tokens:30;
@@ -142,6 +144,28 @@ function voyageScenes(choices,events,battle){
         battle.hasRecord?{...battle,scene:'해적 전투'}:empty('해적 전투'),
         star('마지막 마음','reflection'),
     ];
+}
+// The ending credits: what was chosen in each scene, beside the stars that were not.
+const CREDIT_SCENES=[['first','첫 방향'],['reef','암초 해협'],['rescue','구조'],['storm','폭풍우'],['battle','해적 전투'],['reflection','마지막 마음']];
+const CREDIT_RESULTS={victory:'승리',escape:'도주',defeat:'패배'};
+export function endingCredits(journey={},result,questions=[]){
+    const {choices=[],events=[],battles=[]}=journey,scenes=[];
+    for(const [id,scene] of CREDIT_SCENES){
+        if(id==='battle'){
+            const turns=battles.filter(t=>t.playerChoice),outcome=CREDIT_RESULTS[result]??CREDIT_RESULTS[turns.at(-1)?.result];
+            if(!turns.length&&!outcome)continue;
+            const counts=new Map();turns.forEach(t=>counts.set(t.playerChoice,(counts.get(t.playerChoice)||0)+1));
+            scenes.push({type:'battle',scene,name:outcome??'해적과의 전투',actions:[...counts].map(([name,count])=>({name,count}))});
+            continue;
+        }
+        const choice=choices.find(c=>c.compass===id);if(!choice)continue;
+        const names=questions.find(q=>q.id===id)?.stars??[choice.title];
+        const stars=names.map((name,i)=>({name,chosen:name===choice.title,tini:Number.isInteger(choice.recommended)&&i===choice.recommended}));
+        const nodeId={reef:1,storm:3}[id],route=nodeId&&events.findLast(e=>e.type==='reef-complete'&&(e.nodeId??1)===nodeId)?.label;
+        scenes.push({type:'choice',scene,name:choice.title,text:choice.label,stars,route:route&&route!==choice.title?route:null});
+    }
+    const left=Number.isFinite(journey.tokens)?journey.tokens:STARTING_TOKENS;
+    return {scenes,tokens:{left,spent:Math.max(0,STARTING_TOKENS-left),total:STARTING_TOKENS}};
 }
 export const ENDING_DURATION=7000;
 export function endingAnimation(elapsed,reduced=false,count=9){
