@@ -52,6 +52,8 @@ export function setGear(helm,gear){
 export function updateHelm(helm,state,steer,dt){
     helm.flash=Math.max(0,helm.flash-dt);
     if(helm.stun>0){helm.stun=Math.max(0,helm.stun-dt);return null;}
+    // Held by the pirates the ship stays exactly where they met, on or off the course line.
+    if(Number.isFinite(state.pirateCaughtAt)&&!state.completed.includes('battle'))return null;
     const limit=explorationLimit(state).distance,near=limit-state.mapDistance<90;
     // Close to a story obstacle the ship eases back onto the course line.
     if(near)helm.lateral*=Math.exp(-5*dt);

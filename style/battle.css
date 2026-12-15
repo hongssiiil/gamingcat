@@ -813,8 +813,9 @@ body {
 /* Loss dialog */
 .battle-loss-dialog {
     box-sizing: border-box;
-    width: min(calc(var(--battle-scale, 1) * 492px), calc(100vw - 24px), calc(200dvh - 48px));
-    height: min(calc(var(--battle-scale, 1) * 246px), calc(100dvh - 24px));
+    /* Never smaller than its words and button, which do not shrink below 12px. */
+    width: min(max(calc(var(--battle-scale, 1) * 492px), 300px), calc(100vw - 24px), calc(200dvh - 48px));
+    height: min(max(calc(var(--battle-scale, 1) * 246px), 150px), calc(100dvh - 24px));
     aspect-ratio: 2 / 1;
     place-content: center;
     gap: clamp(4px, calc(var(--battle-scale, 1) * 8px), 8px);

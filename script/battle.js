@@ -15,7 +15,7 @@ import {
 } from "./battle/tutorial.js?v=13";
 import { setBattleBackground, setBattleEnemy, startBattleRenderer } from "./battle/renderer.js?v=51";
 import * as ui from "./battle/ui.js?v=45";
-import { createBattleFlow } from "./battle/flow.js?v=35";
+import { createBattleFlow } from "./battle/flow.js?v=36";
 import { createBattleController } from "./battle/controller.js?v=9";
 
 const state = createBattleState();

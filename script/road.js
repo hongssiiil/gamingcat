@@ -1,5 +1,5 @@
 import { VOYAGE_DIALOGUE, COMPASS_CHOICES } from './road/voyage-content.js';
-import { createVoyageUI, compassArt } from './road/compass-ui.js';
+import { createVoyageUI, compassArt } from './road/compass-ui.js?v=5';
 import { createHelmPanel } from './road/helm-ui.js';
 import { createSailTutorial } from './road/sail-tutorial.js';
 import { VOLLEY, BUBBLE_SECONDS } from './road/voyage-scenes.js';
@@ -31,6 +31,7 @@ import { FOREST_SIGN, discoverNote } from './road/forest.js';
 import { createForkMotion, updateForkMotion, forkPoint } from './road/fork-motion.js';
 import { STORAGE_KEY, freshState, restoreState, setVoyageCriterion, scenario, useHelp, choose, walkFork, puzzleMoves, solvePuzzle, nextCheckpoint, advanceMap, pressPondStone, pressClimbStone } from './road/model.js';
 import { explorationRoute, createExplorationMotion, updateExplorationMotion, mapEncounter, sampleExploration } from './road/exploration.js';
+import { NOTICE, pirateAlongside, pirateAnchor, pirateChaseStart, pirateEncounterReached, updatePirateChase } from './road/pirate-chase.js';
 import { NODE_PUZZLES, puzzleNodeId, isPuzzleOpen, isCelebrating, openNodePuzzle, cancelNodePuzzle, completeNodePuzzle, restorePuzzleView } from './road/puzzle-flow.js';
 
 import { createInkMap } from './road/ink-map.js';
@@ -78,27 +79,16 @@ function voyageTriggers(dt){
         stormTalkWait+=dt;
         if(stormTalkWait>=2.2)startStormTalk();
     }
-    // Passing the pirates' islet sets their ship after us.
-    const anchor=pirateAnchor();
-    if(anchor&&!state.pirateChasing&&state.completed.includes('climb')&&state.mapDistance>=anchor.distance-60){state.pirateChasing=true;save();}
+    // Past the storm the pirates' ship sails onto the chart and comes after us.
+    const chaseFrom=pirateChaseStart(state);
+    if(chaseFrom!==null&&!state.pirateChasing&&state.mapDistance>=chaseFrom){state.pirateChasing=true;save();}
 }
 function startStormTalk(){state.stormTalkSeen=true;stormTalkWait=0;startFx('bubbles',BUBBLE_SECONDS,{blocking:false});}
-// The pirate ship waits by a small islet part way to the last leg, north of the course.
-function pirateAnchor(){
-    const route=explorationRoute(state.completedPaths),a=route.nodes[3],b=route.nodes[4];
-    if(!a||!b||state.completed.includes('battle'))return null;
-    const distance=a.distance+(b.distance-a.distance)*.3,p=sampleExploration(route,distance);
-    return {distance,x:p.x+40,y:Math.max(40,p.y-95)};
-}
-function movePirate(dt){
-    const anchor=pirateAnchor();if(!anchor||!mapMotion){if(mapMotion)mapMotion.pirate=null;return;}
-    const p=mapMotion.pirate??={x:anchor.x,y:anchor.y};
-    p.anchor=anchor;p.chasing=Boolean(state.pirateChasing);
-    if(!p.chasing){p.x=anchor.x;p.y=anchor.y;return;}
-    // Trail behind us, then pull alongside when the last encounter is reached.
-    const ship=sampleExploration(mapMotion.route,state.mapDistance),close=voyageFx?.kind==='chase'||state.chaseSeen;
-    const tx=ship.x+(close?-120:-210),ty=ship.y+helm.lateral+(close?-6:-30),k=1-Math.exp(-(close?2.2:.8)*dt);
-    p.x+=(tx-p.x)*k;p.y+=(ty-p.y)*k;
+// Hands the pirate ship's place (kept by pirate-chase.js) to the map, bow toward us.
+function placePirate(){
+    const anchor=pirateAnchor(state);if(!anchor){mapMotion.pirate=null;return;}
+    const at=state.pirateShip,ship=sampleExploration(mapMotion.route,state.mapDistance);
+    mapMotion.pirate={anchor,ship:at&&{x:at.x,y:at.y,noticed:at.time>=NOTICE,faceLeft:at.x>ship.x}};
 }
 function syncHelm(){if(helmPanel?.element.isConnected)helmPanel.sync(helm,state.choices.length>0);}
 function shiftGear(gear){if(!state.choices.length)return;setGear(helm,gear);syncHelm();sailTutorial.notify('gear');}
@@ -656,7 +646,7 @@ function drawMap(dt=0){
         const target=courseRevealTarget(state);
         mapMotion.courseReveal??=Math.min(target,state.mapFurthest);
         mapMotion.courseReveal=Math.min(target,Math.max(mapMotion.courseReveal,mapMotion.courseReveal+320*dt));
-        mapMotion.helm=helm;mapMotion.fx=voyageFx;mapMotion.zoom=volleyZoom(dt);movePirate(dt);
+        mapMotion.helm=helm;mapMotion.fx=voyageFx;mapMotion.zoom=volleyZoom(dt);placePirate();
     }
     if(state.stage==='reef'){
         mapRenderer.drawReef(state,mapMotion);
@@ -1154,7 +1144,7 @@ function frame(time){
         else if(state.stage==='map'){
             if(state.compassVoyage){
                 if(voyageFx){voyageFx.t+=dt;if(voyageFx.t>=voyageFx.duration){const done=voyageFx;voyageFx=null;done.onDone?.();}}
-                const blocked=Boolean(voyageFx?.blocking)||!state.choices.length||Boolean(state.voyageResult&&!state.sailingToIsland);
+                const blocked=Boolean(voyageFx?.blocking)||pirateEncounterReached(state)||!state.choices.length||Boolean(state.voyageResult&&!state.sailingToIsland);
                 const autoSail=Boolean(state.voyageResult&&!state.islandSighted&&!state.sailingToIsland);
                 // After the battle the ship sails on by itself for as long as the result
                 // talk lasts (the course keeps stretching ahead, the island out of sight).
@@ -1203,6 +1193,7 @@ function frame(time){
                     if((landedFor+=dt)>=ISLAND_PAUSE){landedFor=0;state.sailingToIsland=false;save();document.dispatchEvent(new CustomEvent('voyage-arrived',{detail:{result:state.voyageResult}}));}
                 }
                 voyageTriggers(dt);
+                if(updatePirateChase(state,dt,{lateral:helm.lateral,width:mapMotion?.width??800}))save();
                 if(sailTutorial.active){
                     sailFrom??=state.mapDistance;
                     if(state.mapDistance-sailFrom>40)sailTutorial.notify('moved');
@@ -1211,13 +1202,13 @@ function frame(time){
                 }
             }else if(!isCelebrating(mapMotion))advanceMap(state,dx,dt,mapMotion?.width??800);
             const encounter=mapEncounter(state);
-            if(encounter&&state.compassVoyage){sailTutorial.stop();helm.lateral=0;helm.thrust=0;if(stick.x||stick.y)helmPanel?.release();}
+            if(encounter&&state.compassVoyage){sailTutorial.stop();if(encounter.id!=='battle')helm.lateral=0;helm.thrust=0;if(stick.x||stick.y)helmPanel?.release();}
             if(['pond','climb'].includes(encounter?.id)){ if(encounter.id==='climb'){voyageFx=null;state.stormTalkSeen=true;stormTalkWait=0;} openReef(); }
             else if(state.compassVoyage&&encounter&&!voyageUI.active){
                 // The coconut pirates open fire before anyone speaks.
                 if(encounter.id==='tutorial'&&!state.volleySeen){if(!voyageFx)startFx('volley',VOLLEY.duration,{onDone:()=>{state.volleySeen=true;save();}});drawMap(dt);}
-                // The pirate ship gives chase, rocking on the swell, before anyone speaks.
-                else if(encounter.id==='battle'&&!state.chaseSeen){if(!voyageFx)startFx('chase',2.2,{onDone:()=>{state.chaseSeen=true;save();}});drawMap(dt);}
+                // The pirate ship draws up alongside, rocking on the swell, before anyone speaks.
+                else if(encounter.id==='battle'&&!state.chaseSeen){if(!voyageFx&&pirateAlongside(state))startFx('chase',1,{onDone:()=>{state.chaseSeen=true;save();}});drawMap(dt);}
                 else if(!voyageFx)interact();else drawMap(dt);
             }
             else drawMap(dt);

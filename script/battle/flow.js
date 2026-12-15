@@ -84,6 +84,14 @@ export function createBattleFlow({ state, tokenState, ui, navigation, renderer, 
         return refunded;
     }
 
+    // The tutorial holds every click and key on the page. When the battle is decided before
+    // its last step it has to let go first, or the result dialog's buttons do nothing.
+    function endTutorialWithBattle() {
+        if (!tutorial.isBattleTutorialActive()) return;
+        restoreTutorialTokens();
+        tutorial.stopBattleTutorial();
+    }
+
     function getEnemyName() {
         return state.enemyKind === "mole" ? "코코넛 해적" : "해적";
     }
@@ -267,6 +275,7 @@ export function createBattleFlow({ state, tokenState, ui, navigation, renderer, 
         updateBattleMusic();
         tutorialAutoTurnPending = false;
         tutorialAutoPaused = false;
+        endTutorialWithBattle();
         if (state.enemyKind === "mole" && state.enemy.health <= 0) {
             tutorial.markBattleTutorialComplete();
         }
@@ -311,6 +320,7 @@ export function createBattleFlow({ state, tokenState, ui, navigation, renderer, 
         state.autoBattleEnabled = false;
         tutorialAutoTurnPending = false;
         tutorialAutoPaused = false;
+        endTutorialWithBattle();
         scheduler.cancel();
         ui.setControlsLocked(state, true);
         ui.fightSkillsDialog.hidden = true;

@@ -530,7 +530,6 @@ export function createInkMap(canvas,{width=800,height=480}={}){
     }
     function voyageOverlay(state,motion,route,project,shipAt){
         const fx=motion.fx;
-        pirateChase(state,motion,route,project);
         if(!fx)return;
         const spots=rescueSpots(state,route,project),[sx,sy]=shipAt,t=motion.time;
         if(fx.kind==='volley'){
@@ -595,15 +594,15 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         text(value,bx+w/2,by+4,size,'#8a2a1a','bold','center');
         ctx.restore();
     }
-    // The pirates' ship lies at anchor by a small islet, then sets off after us,
-    // rocking on the swell. Its position is kept in world units by road.js.
+    // The pirates' ship comes after us, rocking on the swell. Its position is kept
+    // in world units by pirate-chase.js; the warning shows once it has noticed us.
     function pirateChase(state,motion,route,project){
         const p=motion.pirate;if(!p?.anchor||state.completed.includes('battle'))return;
-        if((motion.courseReveal??0)<p.anchor.distance-80)return;
-        const [ax,ay]=project(p.anchor);islet(ctx,ax-30,ay+18);
-        const [x,y]=project(p);
-        pirateShip(x,y,motion.time,p.chasing?1.6:.5,!p.chasing);
-        if(p.chasing)warningMarker(x-2,y-70,true,motion.time);
+        if((motion.courseReveal??0)>=p.anchor.distance-80){const [ax,ay]=project(p.anchor);islet(ctx,ax-30,ay+18);}
+        if(!p.ship)return;
+        const [x,y]=project(p.ship);
+        pirateShip(x,y,motion.time,1.6,p.ship.faceLeft);
+        if(p.ship.noticed)warningMarker(x-2,y-70,true,motion.time);
     }
     // The pirates sail their own two-masted galleon: ragged black sails with a
     // skull, crow's nests, a raised stern castle with a lit window, a dark red
@@ -848,6 +847,8 @@ export function createInkMap(canvas,{width=800,height=480}={}){
         // Rocks landing on deck shake the ship by whole pixels.
         const shake=scenes&&motion.fx?.kind==='volley'&&volleyRocks(motion.fx.t).some(r=>r.hit!==undefined&&r.hit<.25)?(Math.floor(motion.time*30)%2?2:-2):0;
         const px=px0+shake;
+        // The player's ship stays in front, so it is still seen when the pirates run into it.
+        if(scenes)pirateChase(state,motion,route,project);
         ship(px,py,motion.time,reefMode?p.angle??0:motion.direction<0?Math.PI:0);
         if(scenes)voyageOverlay(state,motion,route,project,[px,py]);
         if(!state.completed.includes('climb')){
@@ -863,7 +864,9 @@ export function createInkMap(canvas,{width=800,height=480}={}){
             const rise=(.8-steering.flash)*18;
             ctx.save();ctx.globalAlpha=Math.min(1,steering.flash*2);text('쿵!',px,py-48-rise,16,'#8a2a1a','bold','center');ctx.restore();
         }
-        if(at&&!puzzleOpen&&!reefMode){const node=route.nodes[at.at-1],[x,y]=project(node);dangerBanner(x,Math.max(99,y-145),at.id==='tutorial'||at.id==='battle',at.label,state.compassVoyage&&at.id==='battle'?'!해적선이 쫓아온다!':null);}
+        if(at&&!puzzleOpen&&!reefMode){
+            // The pirates can catch the ship anywhere on the last leg, so the banner goes over the ship.
+            const node=route.nodes[at.at-1],[x,y]=at.id==='battle'&&state.compassVoyage?[px,py]:project(node);dangerBanner(x,Math.max(99,y-145),at.id==='tutorial'||at.id==='battle',at.label,state.compassVoyage&&at.id==='battle'?'!해적선이 쫓아온다!':null);}
         ctx.restore();
         text(title,48,43,W<600?20:26,INK,'bold');
         if(reefMode){
