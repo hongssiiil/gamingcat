@@ -19,7 +19,7 @@ function setup(navigation={}){
         renderBattleHistory:noop,showEnemyProbability:noop,showMenuMessage:noop,
         updateBattleActionButtons:noop,updateStatusBars:noop,enterBattleScreen:noop,flashRoarStaminaFeedback:noop,
         exitBattleScreen(){calls.push('exit');},closeBattleLossDialog:noop,
-        openBattleVictoryDialog:noop,closeBattleVictoryDialog:noop,
+        openBattleVictoryDialog:noop,closeBattleVictoryDialog:noop,openBattleLossDialog:noop,
         setControlsLocked(s,locked){s.controlsLocked=locked;},
     };
     const flow=createBattleFlow({state,tokenState,ui,
@@ -41,6 +41,8 @@ function setup(navigation={}){
             for(let i=0;pending.length&&i<10;i++)pending.shift()();
             assert.equal(pending.length,0);assert.equal(state.ended,true);
             assert(!calls.includes('exit'));
+            // While the tutorial is active it swallows every click, the confirm button's too.
+            assert.equal(active,false,'the tutorial lets go before the result dialog');
             flow.confirmBattleVictory();
         }};
 }
@@ -57,6 +59,18 @@ test('mole victory returns to the map and removes tutorial input restrictions',a
     h.win();
     assert.deepEqual(h.calls,['start-tutorial','tutorial-complete','exit','tutorial:victory']);
     assert.equal(h.isActive(),false);
+});
+
+test('a battle decided in the middle of the tutorial gives back its tokens and frees the dialog',async()=>{
+    const won=setup();await won.flow.enterBattle('mole');
+    won.flow.spendToken('probability');won.flow.spendToken('autoTurn');assert(won.tokenState.tokens<30);
+    won.win();assert.equal(won.tokenState.tokens,30);assert.deepEqual(won.calls.slice(-2),['exit','tutorial:victory']);
+
+    const lost=setup();await lost.flow.enterBattle('mole');
+    lost.flow.spendToken('probability');lost.state.player.health=1;lost.state.player.defending=false;
+    lost.state.enemy.health=lost.state.enemy.maxHealth=500;lost.state.plannedEnemyAction='attack';lost.flow.resolvePlayerSkill(0);
+    for(let i=0;lost.pending.length&&!lost.state.ended&&i<20;i++)lost.pending.shift()();
+    assert.equal(lost.state.ended,true);assert.equal(lost.isActive(),false);assert.equal(lost.tokenState.tokens,30);
 });
 
 test('node 5 explicitly starts wolf even before the session tutorial is complete',async()=>{

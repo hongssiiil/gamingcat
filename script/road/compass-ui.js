@@ -10,6 +10,8 @@ export const COMPASS_SPIN=170;
 const BRAKE=1.6,STAR_DRAG=2.2,SNAP_SPEED=28;
 // The needle swings onto its star on a spring, overshooting a little before it settles.
 const SPRING=140,DAMPING=8;
+// Picking Tiny's own star makes her hop this many times, this much faster, before she sits.
+const JOY_HOPS=3,JOY_RATE=2.2;
 // Stars fan out above the compass so the dialogue card below stays clear.
 export const STAR_ANGLES=[-60,0,60];
 export function compassArt(){
@@ -87,20 +89,26 @@ export function createVoyageUI(dialog,{soundSettings=()=>null}={}){
         const stop=node('button','compass-confirm','멈추기'),retry=node('button','compass-retry','다시 고르기');stop.type=retry.type='button';retry.hidden=true;
         const confirm=node('button','compass-confirm','이 항로로');confirm.type='button';confirm.hidden=true;
         let selected=null,angle=0,speed=COMPASS_SPIN,velocity=0,braking=false,settled=true,notch=0,flashes=0,lastPassSound=0;
-        let raf,previous=0,locked=false,wasNear=false,hopUntil=0;const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+        let raf,previous=0,locked=false,cheer=()=>{},calm=()=>{};const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
         const targets=STAR_ANGLES,rec=Number.isInteger(question.recommended)?question.recommended:null,passing=targets.map(()=>false);
         const stars=question.stars.map((star,i)=>{
             const theme=STAR_THEMES[star]||'hearth',b=node('button','compass-star');b.type='button';b.setAttribute('aria-pressed','false');b.dataset.theme=theme;
             if(rec===i){
-                // Tiny sits on the star she recommends and perks up when the needle swings by.
+                // Tiny keeps hopping on the star she recommends (compass.css moves her) until a star is picked; then she lands and sits.
+                // If it is her star she is delighted first: a few quick hops.
                 const tiny=node('img','compass-tiny');tiny.src='./images/character/cat/cat_front.png';tiny.alt='';tiny.setAttribute('aria-hidden','true');
-                const label=node('span','compass-sr','티니 추천');b.append(tiny,label);b.dataset.tiny='idle';
+                const label=node('span','compass-sr','티니 추천');b.append(tiny,label);orbit.dataset.tiny='on';
+                const hop=()=>tiny.getAnimations?.()[0];let joy=0;
+                tiny.onanimationiteration=()=>{if(selected!==null&&(selected!==rec||--joy<=0))orbit.dataset.tiny='rest';};
+                // A hop already in the air is finished first, so she never snaps back to the star.
+                cheer=()=>{orbit.dataset.tiny='on';const a=hop();if(a){joy=JOY_HOPS+(a.effect.getComputedTiming().progress<.14?0:1);a.playbackRate=JOY_RATE;}};
+                calm=()=>{orbit.dataset.tiny='on';const a=hop();if(a)a.playbackRate=1;};
             }
             b.append(starIcon(theme),node('strong','compass-star-name',star),node('span','compass-option',question.options[i]));
             b.onclick=()=>{
                 if(locked)return;
                 if(selected===null)velocity=speed;
-                braking=false;selected=i;settled=false;
+                braking=false;selected=i;settled=false;if(i===rec)cheer();
                 stars.forEach((s,n)=>s.setAttribute('aria-pressed',String(n===i)));confirm.hidden=false;retry.hidden=false;stop.hidden=true;
                 if(reduced){needle.style.transform=`rotate(${targets[i]}deg)`;settle(i);}
             };
@@ -137,8 +145,6 @@ export function createVoyageUI(dialog,{soundSettings=()=>null}={}){
                 if(on&&!passing[i]){flash(stars[i],'pass');if((braking||selected!==null)&&time-lastPassSound>90){lastPassSound=time;sound('pass',i);}}
                 passing[i]=on;
             });
-            // Tiny hops once as the needle reaches her star, and finishes the hop.
-            if(rec!==null){const on=near(angle,targets[rec])<20;if(on&&!wasNear&&time>=hopUntil)hopUntil=time+320;wasNear=on;stars[rec].dataset.tiny=time<hopUntil?'hop':'idle';}
             raf=requestAnimationFrame(tick);
         };
         if(!reduced)raf=requestAnimationFrame(tick);cancel=()=>cancelAnimationFrame(raf);
@@ -151,7 +157,7 @@ export function createVoyageUI(dialog,{soundSettings=()=>null}={}){
         const release=()=>{if(!braking)return;braking=false;stopHere();};
         for(const type of ['pointerup','pointercancel','lostpointercapture'])stop.addEventListener(type,release);
         stop.onclick=stopHere;
-        retry.onclick=()=>{selected=null;speed=0;braking=false;stars.forEach(s=>s.setAttribute('aria-pressed','false'));confirm.hidden=true;retry.hidden=true;stop.hidden=false;stop.focus();};
+        retry.onclick=()=>{selected=null;calm();speed=0;braking=false;stars.forEach(s=>s.setAttribute('aria-pressed','false'));confirm.hidden=true;retry.hidden=true;stop.hidden=false;stop.focus();};
         confirm.onclick=()=>{if(selected===null)return;const value=selected;finish();onSelect(value);};
         const choiceAdvance=()=>{if(selected===null)stop.click();else if(document.activeElement===retry)retry.click();else confirm.click();};
         actions.append(stop,confirm,retry);

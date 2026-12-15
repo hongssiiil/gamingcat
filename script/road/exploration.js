@@ -45,7 +45,10 @@ export function advanceRouteDistance(points,distance,pixels,sx,sy){
 export function explorationLimit(state,route=explorationRoute(state.completedPaths)){
     const next=CHECKPOINTS.find(c=>!state.completed.includes(c.id));
     const node=next&&route.nodes[next.at-1];
-    return {checkpoint:next,node,distance:node?Math.max(0,node.distance-ENCOUNTER_DISTANCE):route.total};
+    let distance=node?Math.max(0,node.distance-ENCOUNTER_DISTANCE):route.total;
+    // Caught by the pirates on the way: the encounter is where the ship was caught.
+    if(next?.id==='battle'&&Number.isFinite(state.pirateCaughtAt))distance=Math.min(distance,state.pirateCaughtAt);
+    return {checkpoint:next,node,distance};
 }
 export function mapEncounter(state){
     const limit=explorationLimit(state);

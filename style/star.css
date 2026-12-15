@@ -1,0 +1,12 @@
+/* The page a QR code opens: one constellation picture and a way to keep it. */
+body{margin:0;padding:0;min-height:100dvh;background:#091526 linear-gradient(#081226,#0d2445 60%,#17496f) fixed;color:#d6e2ef;font-family:var(--game-font-body)}
+main{box-sizing:border-box;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom));text-align:center}
+h1,p{margin:0;font-weight:400}h1{font-size:22px;color:#f0dfb2;font-family:var(--game-font-emphasis);text-shadow:2px 2px #081226}
+p{font-size:13px;line-height:1.7;color:#c5d2e5;word-break:keep-all}
+.star-frame{width:min(100%,360px,calc((100dvh - 250px)*.75));min-width:200px;aspect-ratio:3/4;margin:6px 0;border:2px solid #b09a70;background:#0b1830;box-shadow:0 0 0 4px #1c2f50,0 0 28px #b09a7033}
+.star-frame img{display:block;width:100%;height:100%;-webkit-touch-callout:default}.star-frame img[hidden],[data-tip][hidden],button[hidden]{display:none}
+button{box-sizing:border-box;width:min(100%,360px);min-height:50px;border:2px solid #7c91aa;background:#1d3351;color:#f0f3f8;font:16px var(--game-font-body);box-shadow:3px 3px #070e1b;cursor:pointer}
+button:hover{background:#2b4669;border-color:#c9d7e8}button:disabled{opacity:.5;cursor:default}
+.star-tip{font-size:12px;color:#a9b9d4}
+a{padding:12px;font-size:13px;color:#c9b88f;text-underline-offset:5px}
+:is(button,a):focus-visible{outline:1px solid #fff2d5;outline-offset:3px}
