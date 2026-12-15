@@ -192,9 +192,10 @@ function setStep(step, force = false) {
     currentStep = step;
     if (step === "tokens") {
         const refunded = onTokensStep();
-        tutorialSteps.tokens.text = refunded > 0
+        const tokenMessage = refunded > 0
             ? `튜토리얼에서 사용한 토큰 ${refunded}개를 돌려받았어. 이후 필요한 순간에 토큰을 사용해.`
             : "티니의 도움을 받을 때 사용해.";
+        tutorialSteps.tokens.text = tokenMessage + " 토큰을 다 쓰면 내가 잘못된 판단을 할 수 있어.";
     }
     if (step === "done") {
         complete();

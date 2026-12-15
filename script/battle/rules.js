@@ -29,29 +29,19 @@ export const wolfCombatRules = {
     staminaRecovery: 30,
 };
 
-export function getEnemyActionProbabilities(state) {
+const nonRecoveryActions = ["attack", "defend", "roar"];
+
+export function getEnemyActionProbabilities(state, random = Math.random) {
     if (state.enemy.stamina < wolfCombatRules.staminaCost) {
         return { attack: 0, recover: 100, defend: 0, roar: 0 };
     }
 
-    let probabilities;
-    if (state.enemy.stamina < state.enemy.maxStamina) {
-        const remainingProbability = 70 / 3;
-        probabilities = {
-            attack: remainingProbability,
-            recover: 30,
-            defend: remainingProbability,
-            roar: remainingProbability,
-        };
-    } else {
-        const actionProbability = 100 / 3;
-        probabilities = {
-            attack: actionProbability,
-            recover: 0,
-            defend: actionProbability,
-            roar: actionProbability,
-        };
-    }
+    const recover = state.enemy.stamina < state.enemy.maxStamina ? 20 : 0;
+    const remaining = 100 - recover;
+    const minorShare = remaining * 0.2;
+    const probabilities = { attack: minorShare, recover, defend: minorShare, roar: minorShare };
+    const favored = nonRecoveryActions[Math.floor(random() * nonRecoveryActions.length)];
+    probabilities[favored] = remaining * 0.6;
 
     if (state.enemyKind !== "wolf" || !(state.player.maxHealth > 0)) return probabilities;
 
